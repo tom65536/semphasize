@@ -1,0 +1,162 @@
+# AGENTS.md
+
+Agent instructions for developing **Semphasizer**, a Firefox (MV2/MV3 hybrid) and Chrome (MV3) browser extension that highlights terms on web pages, extended with local semantic search via an ONNX.js model (onnxruntime-web / Transformers.js).
+
+## 1. Project Overview
+
+Core behavior modeled on **HighlightThis**: user-defined highlight word lists are matched against page text and wrapped in colored `<mark>` elements. Semantic mode extends this: instead of (or in addition to) literal matching, terms are embedded with a small local sentence-transformer model and any text chunk whose embedding is close to a term is highlighted.
+
+Product-critical features (keep these first-class in the architecture):
+
+1. **Multiple simultaneous search profiles.** Any number of highlighting profiles (word lists / queries), each with its own color and settings, are highlighted at once, each in its own color. A profile is a first-class entity: `Profile {id, name, color, terms, mode: 'literal'|'semantic', threshold, enabled, priority}`. Overlapping matches resolve by profile priority (user-configurable order), never by random DOM order.
+2. **Search-query capture.** The extension offers to adopt the query from the user's last web search (Google, Bing, DuckDuckGo, etc., detected via a content script on the SERP) as a new highlighting profile. This is an explicit user action (suggestion in the popup), never automatic. Extract the query from SERP URL parameters (`q`, `p`, `text`, …) with a per-engine matcher table in `src/lib/serp.ts`.
+3. **Relevant-snippets sidebar.** A sidebar (Chrome: side panel; Firefox: `sidebar_action`) shows the most relevant snippets of the current page for each active profile, clickable to scroll to the highlighted passage. Snippet ranking uses **Manifold Ranking** (graph-based semi-supervised ranking over the chunk similarity graph), so ranking considers both the match score to the profile terms AND the document context: scores propagate along the k-NN similarity graph, weighted by chunk centrality to the document's overall focus. Implement in `src/lib/ranking.ts` as a pure, DOM-free function.
+
+Hard requirements:
+
+- **All inference is local.** No text leaves the browser. No telemetry, no analytics.
+- Works on Chrome (MV3 service worker) and Firefox (128+).
+- Model files are bundled or fetched once and cached; the user is informed before the first download.
+
+## 2. Tech Stack
+
+- TypeScript (strict mode), ES2022 target.
+- Build: Vite + `@crxjs/vite-plugin` (Chrome) and a web-ext compatible output for Firefox.
+- Inference: `@huggingface/transformers` (Transformers.js, which wraps onnxruntime-web). Model: a small MiniLM variant, e.g. `Xenova/all-MiniLM-L6-v2` (384-dim), quantized (q8) by default.
+- Vector similarity: cosine similarity computed in the content script over chunk embeddings.
+- Persistence: `browser.storage.local` for profiles, settings, and a local vector cache (IndexedDB via `idb` for embeddings).
+- Testing: Vitest for units, Playwright with Chromium + Firefox for E2E against fixture pages.
+
+## 3. Repository Layout
+
+```
+src/
+  background/       # service worker (Chrome MV3) / event page (Firefox)
+  content/          # content scripts: DOM scanner, highlighter, embedder bridge
+  offscreen/        # Chrome offscreen document hosting the model (MV3 has no DOM in SW)
+  popup/            # popup UI: profiles, colors, toggles, SERP query suggestion
+  options/          # options page: model management, semantic settings, exclusion rules
+  sidebar/          # side panel (Chrome) / sidebar_action (Firefox): relevant snippets per profile
+  lib/
+    highlighter.ts  # TreeWalker-based text segmentation + <mark> application
+    matcher.ts      # literal matcher (word-boundary regex, stems)
+    profiles.ts     # Profile entity, priority-based conflict resolution
+    serp.ts         # SERP engine table, query extraction from URL params
+    ranking.ts      # Manifold Ranking over chunk similarity graph (pure, DOM-free)
+    embedder.ts     # model load, chunking, embedding, cache
+    similarity.ts   # cosine similarity, top-k, k-NN graph construction
+    storage.ts      # storage wrapper (browser.* / chrome.* compat)
+    compat.ts       # WebExtension API normalization
+  models/           # model config + download logic (never commit model weights)
+test/
+  fixtures/         # static HTML pages for E2E
+```
+
+## 4. Architecture Rules
+
+### 4.1 Where inference runs
+
+- **Firefox (MV2/MV3):** run Transformers.js directly in the content script's extension context or in a background event page with DOM access. Prefer a single shared worker to avoid one model instance per tab.
+- **Chrome MV3:** service workers have no DOM and unreliable WASM lifecycle. Host inference in an **offscreen document** (`chrome.offscreen`), communicating via message passing. Keep this behind the `compat.ts` abstraction so Firefox uses a shared worker instead.
+- Never load the model in more than one place at a time. Implement `getEmbedder()` as a singleton with reference counting.
+
+### 4.2 Content script protocol
+
+Messages (JSON, versioned with `protocolVersion: 1`):
+
+- `{type:'ensureModel'}` → loads model, replies `{status:'ready'|'downloading'|'error'}`.
+- `{type:'embed', chunks: string[]}` → `{vectors: Float32Array[] (transferable)}`.
+- `{type:'search', profiles: Profile[], chunks: string[]}` → `{matches: {chunkIndex, profileId, termId, score}[]}` (one pass for all profiles, batched).
+- `{type:'rank', chunks: string[], matches: [...], topK: number}` → `{snippets: {chunkIndex, profileId, score}[]}` (Manifold Ranking, runs where the embeddings live).
+- `{type:'clearCache'}`.
+
+Validate all messages with a small schema guard (hand-written or Zod); fail closed on unknown shapes.
+
+### 4.3 Highlighting pipeline (content script)
+
+1. On load (and on `MutationObserver` / SPA route change): collect text nodes with a `TreeWalker` (skip `script`, `style`, `noscript`, `textarea`, already-highlighted nodes, and elements matching user exclusion selectors like `contenteditable`).
+2. Segment into chunks: whole sentences where possible (split on sentence boundaries, max ~256 tokens, overlap one sentence).
+3. Literal match pass first (fast, regex word boundaries with Unicode property escapes); semantic pass second, only for enabled terms. Run **all active profiles in one scan**: collect matches for every enabled profile, then resolve overlapping matches by profile priority.
+4. Apply highlights with `<mark data-sh-id="..." data-sh-term="..." data-sh-profile="..." data-sh-kind="literal|semantic">` colored by the profile's color (CSS custom properties, one class per profile). Never use `innerHTML` on untrusted text; build nodes with `document.createTextNode`.
+5. `document.title`, `INPUT`, and `TEXTAREA` values are excluded from highlighting but included in page-embedding scope where cheap.
+6. Debounce re-scans (500 ms) and cap nodes scanned per mutation burst to keep Jank low; yield to the event loop every ~4 ms of work.
+
+### 4.4 Semantic matching rules
+
+- Embedding cost scales with page size: only embed a chunk if the page has ≥ 1 active semantic term AND the chunk passed a cheap pre-filter (e.g. length > 20 chars).
+- Cosine threshold default **0.55** for MiniLM-class models, user-adjustable per list (0.3–0.9), with a "strict / balanced / broad" preset.
+- Show semantic highlights with a distinct visual style (dashed underline) so users can tell them apart from literal matches.
+- Cache chunk embeddings in IndexedDB keyed by `hash(modelId + chunk)`. Cap cache at ~50 MB, LRU eviction.
+- Batch embedding requests (batch size 8–16) to amortize session overhead.
+
+### 4.5 Manifold Ranking for the snippets sidebar
+
+- Build a k-NN similarity graph over the page's chunk embeddings (k ≈ 5–10, cosine weights, symmetrized).
+- Seed scores from chunk-to-profile match scores (literal hits and semantic similarities, normalized); other chunks start at 0.
+- Iterate the ranking propagation `s ← α·W·s + (1−α)·y` (α ≈ 0.9, ~20–50 iterations or until convergence < 1e−4) so that chunks similar to well-matching chunks gain score even without direct term hits. This lets the document's overall focus influence the summary: snippets in passages related to the topic outrank isolated keyword hits.
+- Return the top-K chunks per profile to the sidebar; each entry shows the chunk text, its profile color, and scrolls to and briefly flashes the corresponding `<mark>` on click.
+- Re-rank debounced after each re-scan; ranking on 300 chunks must stay < 100 ms (dense ops or sparse matrix in plain JS, no worker required).
+
+### 4.6 SERP query capture
+
+- Content script only runs on known SERP hosts (match patterns per engine in `src/lib/serp.ts`); it reads query parameters, never result page content.
+- If no profile with that query exists, the popup shows a one-tap suggestion: "Use '…' as highlighting profile". Creating it is always explicit.
+
+### 4.7 Model management
+
+- Model files live in the extension's origin under `models/` if bundled; otherwise fetched from a pinned URL recorded in `src/models/config.ts` with an integrity check (SHA-256 of each onnx file, verified before first use).
+- Download progress is reported to the options page; the extension stays fully functional in literal-only mode until the model is ready.
+- ONNX Runtime: WASM backend only (no WebGL/WebGPU by default; WebGPU behind a `settings.experimentalWebgpu` flag, off by default).
+- Never log user page text or terms; errors report only message + stack.
+
+## 5. Browser Compatibility Rules
+
+- Use `browser.*` namespaced APIs via `compat.ts`; use `webextension-polyfill` only if needed, never raw `chrome.*` in shared code.
+- MV3 differences to handle explicitly: service worker lifetime (no long-running state; rehydrate from storage), `offscreen` document for inference, `host_permissions` opt-in on Firefox install.
+- Firefox review requirements (AMO): no remote code execution. This means **the ONNX runtime and model weights must be bundled with the extension package**, not fetched from a CDN at runtime. If weights are too large to bundle, they must be part of the signed package; document any exception and get explicit user consent before fetching.
+- Manifest: `content_scripts` run at `document_idle`; permissions limited to `storage`, `activeTab` (plus `scripting` for programmatic injection); `sidePanel` (Chrome) / `sidebar_action` (Firefox) for the snippets sidebar; `host_permissions` for SERP hosts limited to query-parameter reading, declared as optional where possible; optional `offscreen` for Chrome build only via separate manifest logic in the build.
+
+## 6. Coding Standards
+
+- Strict TypeScript, no `any` without a comment justifying it; `noUncheckedIndexedAccess` on.
+- Pure functions for `matcher.ts`, `similarity.ts`, chunking, and scoring — keep them DOM-free so they are unit-testable.
+- Regex for literal matching must be constructed with `u` flag and escaped term input (`term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')`).
+- All storage reads/writes go through `storage.ts` with versioned schema and a migration function per version.
+- No default exports in `lib/`; named exports only.
+- Accessibility: `<mark>` styling must keep ≥ 4.5:1 contrast; provide a high-visibility mode.
+- i18n: all user-facing strings via `_locales/` messages (en, de initially).
+
+## 7. Performance Budgets
+
+- First highlight on a ~50 KB text page: < 300 ms literal-only.
+- Model load (cached): < 1.5 s to first embedding batch.
+- Semantic pass on 50 KB page: < 2 s on a mid-range laptop (q8 MiniLM, WASM, 4 threads).
+- Idle CPU after scan completes: ~0%. Cancel/abort in-flight embedding when the tab is hidden (`visibilitychange`).
+
+## 8. Testing
+
+- Unit tests for chunking, regex escaping, cosine similarity, Manifold Ranking (convergence, ranking quality on a synthetic corpus, performance budget), profile priority conflict resolution, SERP query extraction per engine, storage migrations (Vitest).
+- E2E: fixture pages with known terms and near-synonyms; assert literal and semantic highlights both appear, that multiple profiles highlight simultaneously in their distinct colors, and that nothing appears when semantic is disabled. Sidebar test: correct snippets, scroll-to-highlight on click.
+- Cross-browser: run the suite on Chromium and Firefox via Playwright before any release commit.
+- Add a smoke test that the extension package loads in Firefox with `web-ext run` without remote-code warnings.
+
+## 9. Git & Workflow
+
+- Branches: `main` (stable), `feat/*`, `fix/*`.
+- Conventional Commits; squash-merge.
+- CI: lint, typecheck, unit tests, build both targets, E2E on PRs targeting `main`.
+- Version bumps update `manifest.json`, `package.json`, and `CHANGELOG.md` together.
+
+## 10. Tasks the Agent Should Do Autonomously
+
+- Fix bugs, add tests alongside fixes, refactor within the stated architecture.
+- Improve performance if budgets are exceeded, with before/after measurements in the PR description.
+- Keep `compat.ts` current when adding APIs; never branch on `navigator.userAgent` — branch on API availability.
+
+## 11. Tasks Requiring Human Approval
+
+- Adding new permissions, host permission patterns, or SERP engine hosts.
+- Changing the model, quantization, or adding a remote fetch of model weights.
+- Any change to data collection or network egress (currently: none besides optional model download).
+- Publishing to AMO / Chrome Web Store.
+- Modifying AGENTS.md
