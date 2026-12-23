@@ -160,3 +160,8 @@ Validate all messages with a small schema guard (hand-written or Zod); fail clos
 - Any change to data collection or network egress (currently: none besides optional model download).
 - Publishing to AMO / Chrome Web Store.
 - Modifying AGENTS.md
+
+## 12. Plan
+
+Adhere to the planning document under `docs/plan/PLAN.md`; work only on the next open task.
+
