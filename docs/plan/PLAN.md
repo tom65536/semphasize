@@ -39,7 +39,7 @@ Milestone: `phase-1-mvp`. Ziel: installierbare Extension, die mehrere farbige Pr
 - [ ] CI grün auf leerem Smoke-Test
 
 ## 1.2 Profile-Entität & Storage
-**Ziel:** `Profile {id, name, color, terms, mode, threshold, enabled, priority}` versioniert speichern.
+**Ziel:** `Profile {id, color, terms, mode, stemming, caseSensitive, wholeWords, keywordBold, keywordCaps, threshold, enabled, priority}` versioniert speichern (ohne Namen).
 - [ ] `src/lib/profiles.ts` (Typen, Validierung, Prioritäts-Sortierung)
 - [ ] `src/lib/storage.ts` mit Schemaversion + Migrationsfunktion v1
 - [ ] Seed-Profil bei Erstinstallation
@@ -51,18 +51,18 @@ Milestone: `phase-1-mvp`. Ziel: installierbare Extension, die mehrere farbige Pr
 ## 1.3 Highlighter-Pipeline
 **Ziel:** TreeWalker-Scan, Chunking, Multiple-Profile-Matching in einem Durchlauf.
 - [ ] `src/lib/highlighter.ts`: Textknoten sammeln (Skip-Liste: `script`, `style`, `textarea`, `contenteditable`, bereits markierte)
-- [ ] `src/lib/matcher.ts`: Wortgrenzen-Regex mit `u`-Flag, escapeter Term-Eingabe, Option „ganze Wörter" pro Profil
-- [ ] Overlap-Resolution nach Profil-Priorität; `<mark data-sh-...>` mit `document.createTextNode`, Farbe via CSS-Variable pro Profil
+- [ ] `src/lib/matcher.ts`: Wortgrenzen-Regex mit `u`-Flag, escapeter Term-Eingabe, Optionen „ganze Wörter", „Stemming" und „Groß-/Kleinschreibung" pro Profil
+- [ ] Overlap-Resolution nach Profil-Priorität; `<mark data-sh-...>` mit `document.createTextNode`, farbige Unterstreichung (ohne Hintergrund) via CSS-Variable pro Profil
 - [ ] Debounced MutationObserver (500 ms), Work-Yielding alle ~4 ms
 
 **Akzeptanzkriterien:**
-- [ ] Unit-Tests: Regex-Escaping, Overlap-Resolution
+- [ ] Unit-Tests: Regex-Escaping, Overlap-Resolution, Stemming, Groß-/Kleinschreibung
 - [ ] E2E: Fixture-Seite, 2 Profile gleichzeitig, beide Farben sichtbar
 - [ ] Literal-Budget: < 300 ms auf 50-KB-Seite (gemessen im Test)
 
 ## 1.4 Popup-UI
 **Ziel:** Profile verwalten ohne Optionsseite.
-- [ ] Liste der Profile: an/aus, Farbe (Farbwähler + Presets), Terme bearbeiten, Priorität hoch/runter
+- [ ] Liste der Profile: an/aus, Farbe (Farbwähler + Presets), Terme bearbeiten, „ganze Wörter", Stemming und Groß-/Kleinschreibung, Priorität hoch/runter
 - [ ] Profil anlegen/löschen;live-Speicherung
 
 **Akzeptanzkriterien:**
@@ -99,12 +99,12 @@ Milestone: `phase-2-semantic`. Ziel: semantische Markierung lokal per Transforme
 
 ## 2.3 Semantisches Matching & UI
 - [ ] `search`-Aufruf über alle Profile mit `mode: 'semantic'`, Cosine-Threshold pro Profil (Default 0.55, Presets strict/balanced/broad)
-- [ ] Distinct-Stil für semantische Treffer (gepunktete Unterstreichung in Profilfarbe)
+- [ ] Semantische Treffer nur mit Hintergrundfarbe in Profilfarbe (AGENTS.md 4.8)
 - [ ] Optionsseite: Modell-Status, Threshold, `experimentalWebgpu`-Flag (off)
 
 **Akzeptanzkriterien:**
 - [ ] E2E: Fixture mit Synonymen, semantische Treffer erscheinen, bei deaktiviertem Modus nichts
-- [ ] Contrast ≥ 4.5:1 für beide Markierungsstile
+- [ ] Kontrast ≥ 4.5:1 zwischen Text und semantischer Hintergrundfarbe
 
 ---
 

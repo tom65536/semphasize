@@ -8,7 +8,7 @@ Core behavior modeled on **HighlightThis**: user-defined highlight word lists ar
 
 Product-critical features (keep these first-class in the architecture):
 
-1. **Multiple simultaneous search profiles.** Any number of highlighting profiles (word lists / queries), each with its own color and settings, are highlighted at once, each in its own color. A profile is a first-class entity: `Profile {id, text-color, background-color, font-weight, text-decoration, capital: bool, query, mode: 'literal'|'semantic', stemming, case sensitive, threshold, enabled, priority}`. Overlapping matches resolve by profile priority (user-configurable order), never by random DOM order.
+1. **Multiple simultaneous search profiles.** Any number of highlighting profiles (word lists / queries), each with its own color and settings, are highlighted at once, each in its own color. A profile is a first-class entity: `Profile {id, color, terms, mode: 'literal'|'semantic', stemming, caseSensitive, wholeWords, keywordBold, keywordCaps, threshold, enabled, priority}`. Profiles have no name. `stemming`, `caseSensitive` and `wholeWords` apply to term-based (`literal`) highlighting only; `threshold` applies to `semantic` only. Styling follows section 4.8. Overlapping matches resolve by profile priority (user-configurable order), never by random DOM order.
 2. **Search-query capture.** The extension offers to adopt the query from the user's last web search (Google, Bing, DuckDuckGo, etc., detected via a content script on the SERP) as a new highlighting profile. This is an explicit user action (suggestion in the popup), never automatic. Extract the query from SERP URL parameters (`q`, `p`, `text`, …) with a per-engine matcher table in `src/lib/serp.ts`.
 3. **Relevant-snippets sidebar.** A sidebar (Chrome: side panel; Firefox: `sidebar_action`) shows the most relevant snippets of the current page for each active profile, clickable to scroll to the highlighted passage. Snippet ranking uses **Manifold Ranking** (graph-based semi-supervised ranking over the chunk similarity graph), so ranking considers both the match score to the profile terms AND the document context: scores propagate along the k-NN similarity graph, weighted by chunk centrality to the document's overall focus. Implement in `src/lib/ranking.ts` as a pure, DOM-free function.
 
@@ -77,7 +77,7 @@ Validate all messages with a small schema guard (hand-written or Zod); fail clos
 1. On load (and on `MutationObserver` / SPA route change): collect text nodes with a `TreeWalker` (skip `script`, `style`, `noscript`, `textarea`, already-highlighted nodes, and elements matching user exclusion selectors like `contenteditable`).
 2. Segment into chunks: whole sentences where possible (split on sentence boundaries, max ~256 tokens, overlap one sentence).
 3. Literal match pass first (fast, regex word boundaries with Unicode property escapes); semantic pass second, only for enabled terms. Run **all active profiles in one scan**: collect matches for every enabled profile, then resolve overlapping matches by profile priority.
-4. Apply highlights with `<mark data-sh-id="..." data-sh-term="..." data-sh-profile="..." data-sh-kind="literal|semantic">` colored by the profile's color (CSS custom properties, one class per profile). Never use `innerHTML` on untrusted text; build nodes with `document.createTextNode`.
+4. Apply highlights with `<mark data-sh-id="..." data-sh-term="..." data-sh-profile="..." data-sh-kind="literal|semantic">` (extracted keywords: see 4.8) styled with the profile's color (CSS custom properties, one class per profile). Never use `innerHTML` on untrusted text; build nodes with `document.createTextNode`.
 5. `document.title`, `INPUT`, and `TEXTAREA` values are excluded from highlighting but included in page-embedding scope where cheap.
 6. Debounce re-scans (500 ms) and cap nodes scanned per mutation burst to keep Jank low; yield to the event loop every ~4 ms of work.
 
@@ -85,7 +85,7 @@ Validate all messages with a small schema guard (hand-written or Zod); fail clos
 
 - Embedding cost scales with page size: only embed a chunk if the page has ≥ 1 active semantic term AND the chunk passed a cheap pre-filter (e.g. length > 20 chars).
 - Cosine threshold default **0.55** for MiniLM-class models, user-adjustable per list (0.3–0.9), with a "strict / balanced / broad" preset.
-- Show semantic highlights with a distinct visual style (dashed underline) so users can tell them apart from literal matches.
+- Show semantic highlights with a background color only (see 4.8), so users can tell them apart from term matches.
 - Cache chunk embeddings in IndexedDB keyed by `hash(modelId + chunk)`. Cap cache at ~50 MB, LRU eviction.
 - Batch embedding requests (batch size 8–16) to amortize session overhead.
 
@@ -109,6 +109,19 @@ Validate all messages with a small schema guard (hand-written or Zod); fail clos
 - ONNX Runtime: WASM backend only (no WebGL/WebGPU by default; WebGPU behind a `settings.experimentalWebgpu` flag, off by default).
 - Never log user page text or terms; errors report only message + stack.
 
+### 4.8 Highlight styles
+
+| Highlight kind | Allowed style |
+|---|---|
+| Term-based (`literal`) | colored underline in the profile color; no background |
+| Semantic | background color in the profile color; no underline |
+| Extracted keywords | bold and/or all caps (`keywordBold`, `keywordCaps`) |
+
+- No other styles for now (no text color, italics, dashed or dotted lines).
+- Reset the browser's default `<mark>` styling (`background: transparent`, `color: inherit`) where the table does not set it.
+- All caps is applied with CSS `text-transform`; never change the page text.
+- Open: how keywords are extracted is not yet specified. Do not implement keyword highlighting until it is.
+
 ## 5. Browser Compatibility Rules
 
 - Use `browser.*` namespaced APIs via `compat.ts`; use `webextension-polyfill` only if needed, never raw `chrome.*` in shared code.
@@ -123,7 +136,7 @@ Validate all messages with a small schema guard (hand-written or Zod); fail clos
 - Regex for literal matching must be constructed with `u` flag and escaped term input (`term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')`).
 - All storage reads/writes go through `storage.ts` with versioned schema and a migration function per version.
 - No default exports in `lib/`; named exports only.
-- Accessibility: `<mark>` styling must keep ≥ 4.5:1 contrast; provide a high-visibility mode.
+- Accessibility: text must keep ≥ 4.5:1 contrast against semantic background colors; a high-visibility mode must stay within the styles in 4.8.
 - i18n: all user-facing strings via `_locales/` messages (en, de initially).
 
 ## 7. Performance Budgets
