@@ -39,7 +39,7 @@ Milestone: `phase-1-mvp`. Ziel: installierbare Extension, die mehrere farbige Pr
 - [ ] CI grün auf leerem Smoke-Test
 
 ## 1.2 Profile-Entität & Storage
-**Ziel:** `Profile {id, color, terms, mode, stemming, caseSensitive, wholeWords, keywordBold, keywordCaps, threshold, enabled, priority}` versioniert speichern (ohne Namen).
+**Ziel:** `Profile {id, color, terms, mode, stemming, caseSensitive, threshold, enabled, priority}` versioniert speichern (ohne Namen).
 - [ ] `src/lib/profiles.ts` (Typen, Validierung, Prioritäts-Sortierung)
 - [ ] `src/lib/storage.ts` mit Schemaversion + Migrationsfunktion v1
 - [ ] Seed-Profil bei Erstinstallation
@@ -51,7 +51,7 @@ Milestone: `phase-1-mvp`. Ziel: installierbare Extension, die mehrere farbige Pr
 ## 1.3 Highlighter-Pipeline
 **Ziel:** TreeWalker-Scan, Chunking, Multiple-Profile-Matching in einem Durchlauf.
 - [ ] `src/lib/highlighter.ts`: Textknoten sammeln (Skip-Liste: `script`, `style`, `textarea`, `contenteditable`, bereits markierte)
-- [ ] `src/lib/matcher.ts`: Wortgrenzen-Regex mit `u`-Flag, escapeter Term-Eingabe, Optionen „ganze Wörter", „Stemming" und „Groß-/Kleinschreibung" pro Profil
+- [ ] `src/lib/matcher.ts`: Wortgrenzen-Regex mit `u`-Flag, escapeter Term-Eingabe, Optionen „Stemming" und „Groß-/Kleinschreibung" pro Profil
 - [ ] Overlap-Resolution nach Profil-Priorität; `<mark data-sh-...>` mit `document.createTextNode`, farbige Unterstreichung (ohne Hintergrund) via CSS-Variable pro Profil
 - [ ] Debounced MutationObserver (500 ms), Work-Yielding alle ~4 ms
 
@@ -62,7 +62,7 @@ Milestone: `phase-1-mvp`. Ziel: installierbare Extension, die mehrere farbige Pr
 
 ## 1.4 Popup-UI
 **Ziel:** Profile verwalten ohne Optionsseite.
-- [ ] Liste der Profile: an/aus, Farbe (Farbwähler + Presets), Terme bearbeiten, „ganze Wörter", Stemming und Groß-/Kleinschreibung, Priorität hoch/runter
+- [ ] Liste der Profile: an/aus, Farbe (Farbwähler + Presets), Terme bearbeiten, Stemming und Groß-/Kleinschreibung, Priorität hoch/runter
 - [ ] Profil anlegen/löschen;live-Speicherung
 
 **Akzeptanzkriterien:**
@@ -105,6 +105,15 @@ Milestone: `phase-2-semantic`. Ziel: semantische Markierung lokal per Transforme
 **Akzeptanzkriterien:**
 - [ ] E2E: Fixture mit Synonymen, semantische Treffer erscheinen, bei deaktiviertem Modus nichts
 - [ ] Kontrast ≥ 4.5:1 zwischen Text und semantischer Hintergrundfarbe
+
+## 2.4 Keyword-Extraktion (RAKE)
+- [ ] `src/lib/rake.ts`: RAKE als pure Funktion, Stoppwortlisten en/de
+- [ ] Globale Einstellung `KeywordSettings {enabled, bold, caps}` (Default: aus), unabhängig von Profilen
+- [ ] Markierung nur mit Fettschrift und/oder Großbuchstaben (AGENTS.md 4.9)
+
+**Akzeptanzkriterien:**
+- [ ] Unit-Tests: Kandidatenbildung und Scoring für en und de
+- [ ] E2E: bei deaktivierter Einstellung keine Keyword-Markierung
 
 ---
 
