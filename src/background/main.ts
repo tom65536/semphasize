@@ -1,3 +1,6 @@
 import { browser } from "../lib/compat";
+import { seedIfEmpty } from "../lib/storage";
 
-void browser.runtime.getManifest();
+browser.runtime.onInstalled.addListener(() => {
+  void seedIfEmpty(browser.storage.local);
+});
