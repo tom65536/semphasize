@@ -69,7 +69,37 @@ Milestone: `phase-1-mvp`. Ziel: installierbare Extension, die mehrere farbige Pr
 - [ ] Alle Popup-Strings via `_locales/` (en, de)
 - [ ] E2E: Profil anlegen → Highlight erscheint auf Test-Tab
 
-## 1.5 Notizen
+## 1.5 Marker in der Scrollleiste (#4)
+**Ziel:** Positionen aller Treffer neben der Scrollleiste sichtbar machen.
+- [ ] Marker-Leiste am rechten Seitenrand in Profilfarbe, proportional zur Position im Dokument
+- [ ] Klick auf einen Marker scrollt zum Treffer; Aktualisierung nach Rescan und Größenänderung
+
+**Akzeptanzkriterien:**
+- [ ] E2E: ein Marker pro Trefferposition, Klick scrollt zum Treffer
+- [ ] Die Leiste verdeckt weder Scrollleiste noch Seiteninhalt störend und wird nicht selbst gescannt
+
+## 1.6 Trefferübersicht (#5)
+**Ziel:** Pro Profil zeigen, ob und wie oft die Seite Treffer enthält.
+- [ ] Trefferzahl pro Profil im Popup
+- [ ] Hinweis bei Treffer bzw. keinem Treffer, pro Profil einstellbar (`alert: 'off'|'hit'|'noHit'`, als Ergänzung der Profil-Entität mit Migration)
+- [ ] Hinweis als Badge am Extension-Icon (Annahme, keine System-Benachrichtigung)
+
+**Akzeptanzkriterien:**
+- [ ] Unit-Tests: Zählung bei überlappenden Profilen
+- [ ] E2E: Trefferzahl und Hinweis stimmen auf Fixture-Seite
+
+**Später:** Gesamtrelevanz pro Profil, siehe 3.2.
+
+## 1.7 Suchprofile laden und speichern (#6)
+**Ziel:** Highlighting-Profile (HP) als Liste exportieren und importieren.
+- [ ] JSON-Export und -Import mit Schemaversion und Validierung
+- [ ] XML-Export und -Import: **blockiert, bis das XML-Schema vorliegt**
+
+**Akzeptanzkriterien:**
+- [ ] Unit-Tests: Export und Import ergeben dieselben Profile
+- [ ] Ungültige Dateien werden mit Meldung abgelehnt, vorhandene Profile bleiben unverändert
+
+## 1.8 Notizen
 - Out of Scope für Phase 1: Semantic-Modell, Sidebar, SERP-Capture, Firefox-Build.
 
 ---
@@ -132,6 +162,7 @@ Milestone: `phase-3-release`.
 - [ ] Chrome `sidePanel` / Firefox `sidebar_action` hinter `compat.ts`
 - [ ] Snippet-Liste pro Profil (Profilfarbe, Chunk-Text), Klick scrollt zu `<mark>` + kurzer Flash
 - [ ] Debounced Re-Rank nach Rescan
+- [ ] Gesamtrelevanz pro Profil aus den Ranking-Scores anzeigen (#5)
 
 **Akzeptanzkriterien:**
 - [ ] E2E: richtige Top-Snippets, Scroll-to-Highlight funktioniert
@@ -158,3 +189,106 @@ Milestone: `phase-3-release`.
 - [ ] `CHANGELOG.md`, Versionen synchron in Manifest + `package.json`
 - [ ] LICENSE-Datei (GPLv3 lt. aktueller Entscheidung) + Lizenz-Hinweis auf Optionsseite; Model-Lizenz in Release Notes
 
+---
+
+# Phase 4 – Erweiterte Suche
+
+Milestone: `phase-4-search`. Setzt Phase 3 voraus (Ranking, Sidebar).
+
+## 4.1 Manueller Textmarker (#14)
+**Ziel:** Textstellen von Hand einem Suchprofil zuordnen und dauerhaft markieren.
+- [ ] Textmarker-Schalter pro Profil; ausgewählter Text wird im Stil des Profils markiert (AGENTS.md 4.8)
+- [ ] „Auswahl zum Profil hinzufügen" im Kontextmenü (sonst Button) und per Tastenkürzel. Annahme: die Auswahl wird als Textstelle markiert, nicht als neuer Suchbegriff gespeichert
+- [ ] Lokal pro URL speichern; Textstelle über Zitat plus Kontext davor und danach wiederfinden
+- [ ] Manuelle Markierungen haben im Ranking und in Zusammenfassungen immer Vorrang vor automatischen
+- [ ] Markierungen wieder löschen
+
+**Akzeptanzkriterien:**
+- [ ] E2E: Markierung erscheint nach Neuladen wieder, auch bei leicht geändertem Seitenaufbau
+- [ ] Nicht wiedergefundene Markierungen bleiben gespeichert
+- [ ] Neue Berechtigung `contextMenus` ist freigegeben (AGENTS.md 11)
+
+## 4.2 Reranking nach Dokumentstruktur (#8)
+**Ziel:** Treffer nach ihrer Position im Dokument gewichten.
+- [ ] Markup-Hinweise auswerten (Überschriften, Hauptinhalt, Navigation); Ansatz von https://github.com/dstein64/highlight prüfen, inklusive Lizenz
+- [ ] Abschnitte erkennen („Introduction", „Background", „Method", „Results", …) und gewichten (en, de)
+- [ ] Gewichte in `src/lib/ranking.ts` mit Manifold Ranking kombinieren
+
+**Akzeptanzkriterien:**
+- [ ] Unit-Tests auf synthetischen Dokumenten; Seiten ohne erkennbare Struktur ranken wie bisher
+
+## 4.3 Wordcloud (#13)
+**Ziel:** Extrahierte Keywords als Wortwolke darstellen.
+- [ ] Wortgröße aus dem RAKE-Score
+- [ ] Textfarbe aus der semantischen Nähe des Kontexts zu den Profilen (Threshold wird hier nicht angewendet; Annahme: Farbe des ähnlichsten Profils)
+- [ ] Unterstreichung in Profilfarbe, wenn das Keyword im Text als Term-Treffer vorkommt
+- [ ] Kein Fettdruck, keine Großschreibung
+- [ ] Hover zeigt den Kontext mit der höchsten Relevanz, Klick springt dorthin
+- [ ] Anzeige in der Sidebar (Annahme)
+
+**Akzeptanzkriterien:**
+- [ ] E2E: Größe, Farbe, Unterstreichung, Hover und Sprung funktionieren
+- [ ] Die Textfarbe bleibt lesbar (Kontrast ≥ 4.5:1). Die Regeln in AGENTS.md 4.8 gelten für die Seite, nicht für die Wordcloud
+
+## 4.4 Multi-Tab-Suche (#3)
+**Ziel:** Suche in allen offenen Tabs gleichzeitig ausführen.
+- [ ] Schaltfläche „in allen Tabs suchen"
+- [ ] Ergebnisse aller Tabs in der Sidebar anzeigen, Klick wechselt zu Tab und Treffer
+- [ ] Nicht zugängliche Tabs (z. B. Browser-Seiten) als übersprungen ausweisen
+
+**Akzeptanzkriterien:**
+- [ ] E2E: Treffer aus mehreren Tabs erscheinen korrekt zugeordnet
+- [ ] Zusätzliche Berechtigungen sind freigegeben (AGENTS.md 11) und werden optional angefragt
+- [ ] Nur eine Modellinstanz
+
+---
+
+# Phase 5 – Recherche-Protokoll
+
+Milestone: `phase-5-research-log`. Speichert erstmals Verlaufsdaten: nur lokal, nur nach ausdrücklicher Aktivierung, jederzeit löschbar. Vor Beginn ist die Freigabe nach AGENTS.md 11 nötig.
+
+**Suchzusammenfassung** (gemeinsame Entität): `{title, url, keywords, timestamp, topHits, markers}`. Manuelle Markierungen (4.1) gehören zu `topHits` und stehen dort zuerst.
+
+## 5.1 Relevanzmarker (#10)
+**Ziel:** Seiten mit den Markern R0–R9 kennzeichnen.
+- [ ] R0–R9 sind freie Kategorien ohne Rangfolge; mehrere pro Seite möglich
+- [ ] Setzen und Entfernen beim Besuch einer Seite
+- [ ] Beim Setzen wird eine Suchzusammenfassung in der Relevanz-Historie gespeichert, auch bei ausgeschaltetem Flight Recorder
+
+**Akzeptanzkriterien:**
+- [ ] Unit-Tests: Speichern, Ändern, Entfernen, Migration
+- [ ] E2E: markierte Seite erscheint in der Historie
+
+## 5.2 Flight Recorder (#9)
+**Ziel:** Für jede besuchte Seite eine Suchzusammenfassung aufzeichnen.
+- [ ] Ein- und ausschaltbar (Default: aus), Status jederzeit sichtbar
+- [ ] Bei aktivem Recorder pro Seitenbesuch eine Zusammenfassung speichern
+- [ ] Historie ansehen und löschen; Speichergrenze festlegen
+
+**Akzeptanzkriterien:**
+- [ ] Ausgeschaltet wird nichts aufgezeichnet (außer durch Relevanzmarker)
+- [ ] Private Fenster werden nie aufgezeichnet
+
+## 5.3 Suchprotokoll (#11)
+**Ziel:** Suchanfragen und aktive Profile während einer Sitzung protokollieren und exportieren.
+- [ ] Ein- und ausschaltbar (Default: aus). Annahme: eigener Schalter, unabhängig vom Flight Recorder
+- [ ] Suchmaschinen-Anfragen über die URL-Parameter aus 3.3 und die aktiven Profile festhalten
+- [ ] Export zusammen mit den Suchzusammenfassungen der Seiten, deren Marker man für den Export auswählt
+- [ ] Exportformat JSON (Annahme)
+
+**Akzeptanzkriterien:**
+- [ ] Export enthält nur die ausgewählten Kategorien
+- [ ] Außer der exportierten Datei verlassen keine Daten den Browser
+
+---
+
+# Phase 6 – Optionale Ausbaustufe
+
+Milestone: `phase-6-optional`.
+
+## 6.1 OCR im Browser (#7)
+**Ziel:** Text in Bildern lokal erkennen und durchsuchbar machen.
+- [ ] Vor Beginn: Engine, Modellgröße, Sprachen und Darstellung der Treffer auf Bildern klären
+
+**Akzeptanzkriterien:**
+- [ ] Erkennung läuft ausschließlich lokal; Modell ist nach AGENTS.md 11 freigegeben
