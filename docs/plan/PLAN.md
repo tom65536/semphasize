@@ -99,8 +99,24 @@ Milestone: `phase-1-mvp`. Ziel: installierbare Extension, die mehrere farbige Pr
 - [ ] Unit-Tests: Export und Import ergeben dieselben Profile
 - [ ] Ungültige Dateien werden mit Meldung abgelehnt, vorhandene Profile bleiben unverändert
 
-## 1.8 Notizen
-- Out of Scope für Phase 1: Semantic-Modell, Sidebar, SERP-Capture, Firefox-Build.
+## 1.8 Firefox-Paket (XPI) in der CI
+**Ziel:** Ab Phase 1 baut die CI bei jedem Merge nach `main` eine XPI für Firefox und veröffentlicht sie.
+- [ ] Firefox-Build-Ziel mit eigenem Manifest (`background.scripts` statt `service_worker`, `browser_specific_settings.gecko` mit ID und `strict_min_version: "128.0"`)
+- [ ] Paketieren mit `web-ext lint` und `web-ext build` zu `semphasize-<version>.xpi`
+- [ ] CI-Job nur für Push auf `main`: XPI als Asset eines GitHub-Pre-Release mit eindeutigem Tag (Version plus Laufnummer); Schreibrecht `contents: write` nur für diesen Job
+- [ ] README: Installation der unsignierten XPI
+
+**Akzeptanzkriterien:**
+- [ ] Nach einem Merge liegt die XPI beim Release zum Download
+- [ ] Die XPI lässt sich in Firefox laden (`about:debugging`), das Markieren funktioniert
+- [ ] Der Chrome-Build bleibt unverändert
+
+**Hinweise:**
+- GitHub Packages nimmt keine beliebigen Dateien wie XPI auf, deshalb Release-Asset.
+- Die XPI ist zunächst unsigniert. Normales Firefox installiert sie nicht dauerhaft; die Signierung über AMO braucht eine Freigabe (AGENTS.md 11).
+
+## 1.9 Notizen
+- Out of Scope für Phase 1: Semantic-Modell, Sidebar, SERP-Capture, Firefox-Inference.
 
 ---
 
@@ -176,6 +192,8 @@ Milestone: `phase-3-release`.
 - [ ] Es wird nie Seiteninhalt der SERP gelesen, nur URL-Parameter
 
 ## 3.4 Firefox-Port
+Baut auf dem Firefox-Build aus 1.8 auf.
+
 - [ ] Inference in Shared Worker statt Offscreen (via `compat.ts`)
 - [ ] Modell-Weights **im Paket bündeln** (AMO: keine Remote-Code-Ausführung), `web-ext run` Smoke-Test
 - [ ] Manifest-Logik getrennt je Ziel im Build
