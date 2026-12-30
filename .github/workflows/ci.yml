@@ -55,3 +55,49 @@ jobs:
           name: semphasize-chrome-mv3
           path: dist/
           if-no-files-found: error
+
+      - name: Build and lint Firefox extension
+        run: |
+          npm run build:firefox
+          npx --yes web-ext@10.10.0 lint --source-dir dist-firefox
+
+      - name: Package XPI
+        run: npm run package:firefox
+
+      - name: Upload XPI
+        uses: actions/upload-artifact@v4
+        with:
+          name: semphasize-firefox-xpi
+          path: artifacts/*.xpi
+          if-no-files-found: error
+
+  release:
+    name: Publish XPI as pre-release
+    needs: test-and-build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Only this job may write, and it runs no project code.
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download XPI
+        uses: actions/download-artifact@v4
+        with:
+          name: semphasize-firefox-xpi
+          path: artifacts
+
+      - name: Create pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          xpi=$(ls artifacts/*.xpi)
+          version=$(basename "$xpi" .xpi)
+          version=${version#semphasize-}
+          gh release create "v${version}-build.${GITHUB_RUN_NUMBER}" "$xpi" \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "Semphasize ${version} (build ${GITHUB_RUN_NUMBER})" \
+            --notes "Unsigned development build for Firefox. Installation: see README."

@@ -50,6 +50,7 @@ Milestone: `phase-1-mvp`. Ziel: installierbare Extension, die mehrere farbige Pr
 
 ## 1.3 Highlighter-Pipeline
 **Ziel:** TreeWalker-Scan, Chunking, Multiple-Profile-Matching in einem Durchlauf.
+- [ ] Content-Script auf `<all_urls>` (freigegeben am 30.12.2026, AGENTS.md 11)
 - [ ] `src/lib/highlighter.ts`: Textknoten sammeln (Skip-Liste: `script`, `style`, `textarea`, `contenteditable`, bereits markierte)
 - [ ] `src/lib/matcher.ts`: Wortgrenzen-Regex mit `u`-Flag, escapeter Term-Eingabe, Optionen „Stemming" und „Groß-/Kleinschreibung" pro Profil
 - [ ] Overlap-Resolution nach Profil-Priorität; `<mark data-sh-...>` mit `document.createTextNode`, farbige Unterstreichung (ohne Hintergrund) via CSS-Variable pro Profil
@@ -102,7 +103,7 @@ Milestone: `phase-1-mvp`. Ziel: installierbare Extension, die mehrere farbige Pr
 ## 1.8 Firefox-Paket (XPI) in der CI
 **Ziel:** Ab Phase 1 baut die CI bei jedem Merge nach `main` eine XPI für Firefox und veröffentlicht sie.
 - [ ] Firefox-Build-Ziel mit eigenem Manifest (`background.scripts` statt `service_worker`, `browser_specific_settings.gecko` mit ID und `strict_min_version: "128.0"`)
-- [ ] Paketieren mit `web-ext lint` und `web-ext build` zu `semphasize-<version>.xpi`
+- [ ] Prüfen mit `web-ext lint` (nur in der CI, keine Projektabhängigkeit wegen offener Schwachstellen), Paketieren mit `zip` zu `semphasize-<version>.xpi`
 - [ ] CI-Job nur für Push auf `main`: XPI als Asset eines GitHub-Pre-Release mit eindeutigem Tag (Version plus Laufnummer); Schreibrecht `contents: write` nur für diesen Job
 - [ ] README: Installation der unsignierten XPI
 
