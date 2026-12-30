@@ -1,4 +1,5 @@
 export type ProfileMode = "literal" | "semantic";
+export type ProfileAlert = "off" | "hit" | "noHit";
 
 export interface Profile {
   id: string;
@@ -13,6 +14,8 @@ export interface Profile {
   enabled: boolean;
   /** Lower number wins when matches overlap. */
   priority: number;
+  /** Show a badge on the toolbar icon if the page has a hit, or has none. */
+  alert: ProfileAlert;
 }
 
 export const DEFAULT_THRESHOLD = 0.55;
@@ -31,6 +34,7 @@ export function createProfile(id: string, overrides: Partial<Omit<Profile, "id">
     threshold: DEFAULT_THRESHOLD,
     enabled: true,
     priority: 0,
+    alert: "off",
     ...overrides,
   };
 }
@@ -47,7 +51,8 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 /** Returns a clean profile, or `null` if the value is not a valid profile. */
 export function parseProfile(value: unknown): Profile | null {
   if (!isRecord(value)) return null;
-  const { id, color, terms, mode, stemming, caseSensitive, threshold, enabled, priority } = value;
+  const { id, color, terms, mode, stemming, caseSensitive, threshold, enabled, priority, alert } =
+    value;
   if (typeof id !== "string" || !/^[\w-]{1,64}$/.test(id)) return null;
   if (typeof color !== "string" || !/^#[0-9a-f]{6}$/i.test(color)) return null;
   if (!Array.isArray(terms) || !terms.every((term) => typeof term === "string")) return null;
@@ -57,6 +62,7 @@ export function parseProfile(value: unknown): Profile | null {
     return null;
   if (typeof enabled !== "boolean") return null;
   if (typeof priority !== "number" || !Number.isFinite(priority)) return null;
+  if (alert !== "off" && alert !== "hit" && alert !== "noHit") return null;
   return {
     id,
     color,
@@ -67,6 +73,7 @@ export function parseProfile(value: unknown): Profile | null {
     threshold,
     enabled,
     priority,
+    alert,
   };
 }
 

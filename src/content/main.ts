@@ -3,13 +3,16 @@ import { collectSegments, Highlighter, MARK_SELECTOR } from "../lib/highlighter"
 import { createMatcher, detectLanguage, type Match } from "../lib/matcher";
 import { isContentRequest, type Stats } from "../lib/messages";
 import type { Profile } from "../lib/profiles";
+import { countAlerts, countHits } from "../lib/stats";
 import { loadData, STORAGE_KEY } from "../lib/storage";
+import { ScrollMarkers } from "./markers";
 
 const DEBOUNCE_MS = 500;
 const SLICE_MS = 4;
 const MAX_ROOTS = 100;
 
 const highlighter = new Highlighter();
+const markers = new ScrollMarkers(document);
 let profiles: Profile[] = [];
 let match: (text: string) => Match[] = () => [];
 let generation = 0;
@@ -17,6 +20,7 @@ let queue = Promise.resolve();
 let scanMs = 0;
 const pending = new Set<Node>();
 let timer: ReturnType<typeof setTimeout> | undefined;
+let reloadTimer: ReturnType<typeof setTimeout> | undefined;
 
 const observer = new MutationObserver((records) => collect(records));
 
@@ -58,6 +62,8 @@ async function scan(roots: Node[], run: number): Promise<void> {
     }
   }
   scanMs = performance.now() - started;
+  markers.update();
+  report();
 }
 
 function schedule(roots: Node[]): void {
@@ -75,21 +81,28 @@ async function reload(): Promise<void> {
   schedule([document.body]);
 }
 
-/** Counts all hits per profile, including those hidden by a higher priority. */
 function stats(): Stats {
-  const counts: Record<string, number> = {};
-  for (const profile of profiles) counts[profile.id] = 0;
-  for (const segment of collectSegments(document.body, true)) {
-    for (const hit of match(segment.text)) counts[hit.profileId] = (counts[hit.profileId] ?? 0) + 1;
-  }
-  return { counts, scanMs };
+  const texts = collectSegments(document.body, true).map((segment) => segment.text);
+  return { counts: countHits(texts, match, profiles), scanMs };
+}
+
+/** Sends the number of fulfilled alerts to the toolbar icon. */
+function report(): void {
+  const wanted = profiles.some((profile) => profile.alert !== "off");
+  const alerts = wanted ? countAlerts(stats().counts, profiles) : 0;
+  void browser.runtime
+    .sendMessage({ protocolVersion: 1, type: "badge", alerts })
+    .catch(() => undefined);
 }
 
 browser.runtime.onMessage.addListener((message: unknown) =>
   isContentRequest(message) ? Promise.resolve(stats()) : undefined,
 );
 browser.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && STORAGE_KEY in changes) void reload();
+  if (area !== "local" || !(STORAGE_KEY in changes)) return;
+  // Typing in the popup saves on every key stroke.
+  clearTimeout(reloadTimer);
+  reloadTimer = setTimeout(() => void reload(), 150);
 });
 // Marks that survived an extension reload would otherwise stay forever.
 document

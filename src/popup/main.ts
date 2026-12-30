@@ -1,5 +1,185 @@
-const app = document.querySelector("#app");
+import { browser } from "../lib/compat";
+import { t } from "../lib/i18n";
+import type { Stats } from "../lib/messages";
+import {
+  COLOR_PRESETS,
+  createProfile,
+  moveProfile,
+  normalizeTerms,
+  sortByPriority,
+  type Profile,
+  type ProfileAlert,
+} from "../lib/profiles";
+import { loadData, saveProfiles } from "../lib/storage";
 
-if (app) {
-  app.textContent = "Semphasize";
+const app = document.querySelector<HTMLElement>("#app")!;
+let profiles: Profile[] = [];
+let saving = Promise.resolve();
+let statsTimer: ReturnType<typeof setTimeout> | undefined;
+
+function element<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  properties: Partial<HTMLElementTagNameMap[K]> = {},
+  ...children: (Node | string)[]
+): HTMLElementTagNameMap[K] {
+  const node = Object.assign(document.createElement(tag), properties);
+  node.append(...children);
+  return node;
 }
+
+function save(): void {
+  const snapshot = profiles;
+  saving = saving
+    .then(() => saveProfiles(browser.storage.local, snapshot))
+    .catch((error: unknown) => console.error(error));
+  clearTimeout(statsTimer);
+  // Give the page time to reload its highlights.
+  statsTimer = setTimeout(() => void showStats(), 500);
+}
+
+function update(id: string, change: Partial<Profile>): void {
+  profiles = profiles.map((profile) => (profile.id === id ? { ...profile, ...change } : profile));
+  save();
+}
+
+/** Saves a change of the list itself and draws it again. */
+function restructure(next: Profile[]): void {
+  profiles = next;
+  save();
+  render();
+}
+
+function checkbox(label: string, checked: boolean, change: (value: boolean) => void): Node {
+  const input = element("input", { type: "checkbox", checked });
+  input.addEventListener("change", () => change(input.checked));
+  return element("label", {}, input, ` ${label}`);
+}
+
+function button(label: string, title: string, click: () => void, disabled = false): Node {
+  const node = element("button", { type: "button", title, disabled, ariaLabel: title }, label);
+  node.addEventListener("click", click);
+  return node;
+}
+
+function item(profile: Profile, index: number): Node {
+  const { id } = profile;
+  const color = element("input", { type: "color", value: profile.color, title: t("color") });
+  color.addEventListener("input", () => update(id, { color: color.value }));
+
+  const presets = COLOR_PRESETS.map((preset) => {
+    const swatch = element("button", { type: "button", className: "preset", title: preset });
+    swatch.style.background = preset;
+    swatch.addEventListener("click", () => {
+      color.value = preset;
+      update(id, { color: preset });
+    });
+    return swatch;
+  });
+
+  const terms = element("textarea", {
+    rows: 3,
+    value: profile.terms.join("\n"),
+    placeholder: t("terms"),
+    ariaLabel: t("terms"),
+  });
+  terms.addEventListener("input", () =>
+    update(id, { terms: normalizeTerms(terms.value.split("\n")) }),
+  );
+
+  const alert = element(
+    "select",
+    {},
+    element("option", { value: "off" }, t("alertOff")),
+    element("option", { value: "hit" }, t("alertHit")),
+    element("option", { value: "noHit" }, t("alertNoHit")),
+  );
+  alert.value = profile.alert;
+  alert.addEventListener("change", () => update(id, { alert: alert.value as ProfileAlert }));
+
+  const hits = element("span", { className: "hits end" });
+  hits.dataset.profile = id;
+
+  return element(
+    "li",
+    {},
+    element(
+      "div",
+      { className: "row" },
+      checkbox(t("enabled"), profile.enabled, (enabled) => update(id, { enabled })),
+      color,
+      ...presets,
+    ),
+    terms,
+    element(
+      "div",
+      { className: "row" },
+      checkbox(t("stemming"), profile.stemming, (stemming) => update(id, { stemming })),
+      checkbox(t("caseSensitive"), profile.caseSensitive, (caseSensitive) =>
+        update(id, { caseSensitive }),
+      ),
+    ),
+    element("div", { className: "row" }, element("label", {}, `${t("alertLabel")} `, alert), hits),
+    element(
+      "div",
+      { className: "row" },
+      button("↑", t("moveUp"), () => restructure(moveProfile(profiles, id, -1)), index === 0),
+      button(
+        "↓",
+        t("moveDown"),
+        () => restructure(moveProfile(profiles, id, 1)),
+        index === profiles.length - 1,
+      ),
+      element(
+        "span",
+        { className: "end" },
+        button(t("deleteProfile"), t("deleteProfile"), () =>
+          restructure(sortByPriority(profiles.filter((other) => other.id !== id))),
+        ),
+      ),
+    ),
+  );
+}
+
+function add(): void {
+  const used = new Set(profiles.map((profile) => profile.color));
+  const color = COLOR_PRESETS.find((preset) => !used.has(preset)) ?? COLOR_PRESETS[0]!;
+  const profile = createProfile(crypto.randomUUID(), { color, priority: profiles.length });
+  restructure([...profiles, profile]);
+}
+
+function render(): void {
+  app.replaceChildren(
+    element("h1", {}, t("profiles")),
+    element("ol", {}, ...profiles.map(item)),
+    element(
+      "footer",
+      {},
+      button(t("addProfile"), t("addProfile"), add),
+      button(t("transfer"), t("transfer"), () => void browser.runtime.openOptionsPage()),
+    ),
+  );
+  void showStats();
+}
+
+async function showStats(): Promise<void> {
+  let stats: Stats | undefined;
+  try {
+    const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+    stats = (await browser.tabs.sendMessage(tab!.id!, {
+      protocolVersion: 1,
+      type: "getStats",
+    })) as Stats;
+  } catch {
+    // Browser pages have no content script.
+  }
+  for (const node of app.querySelectorAll<HTMLElement>(".hits")) {
+    const count = stats?.counts[node.dataset.profile ?? ""];
+    node.textContent = count === undefined ? t("hitsUnavailable") : t("hits", count);
+  }
+}
+
+document.documentElement.lang = browser.i18n.getUILanguage();
+void loadData(browser.storage.local).then((data) => {
+  profiles = data.profiles;
+  render();
+});

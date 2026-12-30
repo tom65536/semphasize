@@ -1,0 +1,89 @@
+{
+  "extDescription": {
+    "message": "Semantische Markierung von Webseiten"
+  },
+  "profiles": {
+    "message": "Profile"
+  },
+  "addProfile": {
+    "message": "Profil anlegen"
+  },
+  "deleteProfile": {
+    "message": "Löschen"
+  },
+  "enabled": {
+    "message": "Aktiv"
+  },
+  "color": {
+    "message": "Farbe"
+  },
+  "presets": {
+    "message": "Farbvorschläge"
+  },
+  "terms": {
+    "message": "Suchbegriffe (einer pro Zeile)"
+  },
+  "stemming": {
+    "message": "Wortstammsuche"
+  },
+  "caseSensitive": {
+    "message": "Groß-/Kleinschreibung beachten"
+  },
+  "moveUp": {
+    "message": "Höhere Priorität"
+  },
+  "moveDown": {
+    "message": "Niedrigere Priorität"
+  },
+  "alertLabel": {
+    "message": "Hinweis"
+  },
+  "alertOff": {
+    "message": "aus"
+  },
+  "alertHit": {
+    "message": "bei Treffern"
+  },
+  "alertNoHit": {
+    "message": "ohne Treffer"
+  },
+  "hits": {
+    "message": "Treffer: $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "hitsUnavailable": {
+    "message": "Treffer: auf dieser Seite nicht verfügbar"
+  },
+  "transfer": {
+    "message": "Import / Export"
+  },
+  "exportJson": {
+    "message": "Als JSON exportieren"
+  },
+  "importJson": {
+    "message": "JSON-Datei importieren"
+  },
+  "importConfirm": {
+    "message": "Alle Profile durch die $VALUE$ Profile aus dieser Datei ersetzen?",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "importDone": {
+    "message": "$VALUE$ Profile importiert.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "importFailed": {
+    "message": "Diese Datei ist kein gültiger Profil-Export. Deine Profile bleiben unverändert."
+  }
+}

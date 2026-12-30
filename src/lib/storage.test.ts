@@ -54,7 +54,10 @@ describe("storage", () => {
 
   it("migrates unversioned data", () => {
     expect(migrate([a]).profiles).toHaveLength(1);
-    expect(migrate([a]).schemaVersion).toBe(1);
+    expect(migrate([a]).schemaVersion).toBe(2);
+    const old: Partial<typeof a> = { ...a };
+    delete old.alert;
+    expect(migrate({ schemaVersion: 1, profiles: [old] }).profiles[0]?.alert).toBe("off");
   });
 
   it("falls back to defaults on damaged data", async () => {

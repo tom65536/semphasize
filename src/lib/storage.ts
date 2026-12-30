@@ -1,7 +1,7 @@
 import { createProfile, isRecord, parseProfile, sortByPriority, type Profile } from "./profiles";
 
 export const STORAGE_KEY = "semphasize";
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 /** The part of `browser.storage.local` that is used here. */
 export interface StorageArea {
@@ -18,7 +18,30 @@ export interface StoredData {
 const migrations: Record<number, (data: Record<string, unknown>) => Record<string, unknown>> = {
   // Version 0: unversioned data, a bare list of profiles.
   0: (data) => ({ ...data, schemaVersion: 1 }),
+  // Version 2 added `alert`.
+  1: (data) => ({
+    ...data,
+    schemaVersion: 2,
+    profiles: Array.isArray(data.profiles)
+      ? data.profiles.map((profile: unknown) =>
+          isRecord(profile) ? { alert: "off", ...profile } : profile,
+        )
+      : data.profiles,
+  }),
 };
+
+/** Applies all migrations; the result may still be invalid. */
+export function upgrade(data: Record<string, unknown>): Record<string, unknown> {
+  let current = data;
+  let version = current.schemaVersion;
+  while (typeof version === "number" && version < SCHEMA_VERSION) {
+    const step = migrations[version];
+    if (!step) break;
+    current = step(current);
+    version = current.schemaVersion;
+  }
+  return current;
+}
 
 export function defaultData(): StoredData {
   return {
@@ -28,21 +51,10 @@ export function defaultData(): StoredData {
 }
 
 export function migrate(raw: unknown): StoredData {
-  let data: Record<string, unknown> | null = Array.isArray(raw)
-    ? { schemaVersion: 0, profiles: raw }
-    : isRecord(raw)
-      ? raw
-      : null;
-  if (!data) return defaultData();
-
-  let version = data.schemaVersion;
-  while (typeof version === "number" && version < SCHEMA_VERSION) {
-    const step = migrations[version];
-    if (!step) break;
-    data = step(data);
-    version = data.schemaVersion;
-  }
-  if (version !== SCHEMA_VERSION || !Array.isArray(data.profiles)) return defaultData();
+  const input = Array.isArray(raw) ? { schemaVersion: 0, profiles: raw } : raw;
+  if (!isRecord(input)) return defaultData();
+  const data = upgrade(input);
+  if (data.schemaVersion !== SCHEMA_VERSION || !Array.isArray(data.profiles)) return defaultData();
 
   const profiles = data.profiles.map(parseProfile).filter((profile) => profile !== null);
   // Keep an intentionally empty list, but fall back if every entry is broken.
