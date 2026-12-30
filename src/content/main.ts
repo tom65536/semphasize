@@ -29,9 +29,10 @@ function collect(records: MutationRecord[]): void {
     if (record.type === "characterData") pending.add(record.target);
     else record.addedNodes.forEach((node) => pending.add(node));
   }
-  if (pending.size === 0) return;
-  clearTimeout(timer);
+  // No restart of a running timer: a page that keeps changing would never be scanned.
+  if (pending.size === 0 || timer !== undefined) return;
   timer = setTimeout(() => {
+    timer = undefined;
     const roots = pending.size > MAX_ROOTS ? [document.body] : [...pending];
     pending.clear();
     schedule(roots);
@@ -49,6 +50,7 @@ async function scan(roots: Node[], run: number): Promise<void> {
   const started = performance.now();
   let slice = started;
   const styles = new Map(profiles.map((profile) => [profile.id, profile]));
+  highlighter.prune();
   for (const root of roots) {
     if (!root.isConnected) continue;
     for (const segment of collectSegments(root)) {

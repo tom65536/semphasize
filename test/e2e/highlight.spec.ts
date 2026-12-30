@@ -47,3 +47,16 @@ test("marks a 50 KB page within the budget", async ({ context, worker }) => {
   console.log(`50 KB literal highlight: ${Math.round(scanMs)} ms`);
   expect(scanMs).toBeLessThan(300);
 });
+
+test("highlights new text on a page that never stops changing", async ({ context, worker }) => {
+  await setProfiles(worker, [profile("p", "#e8590c", ["needle"])]);
+  const page = await context.newPage();
+  await page.goto(FIXTURE);
+  await page.evaluate(() => {
+    const ticker = document.body.appendChild(document.createElement("p"));
+    let tick = 0;
+    setInterval(() => (ticker.textContent = `tick ${tick++}`), 100);
+    document.body.insertAdjacentHTML("beforeend", "<p>needle</p>");
+  });
+  await expect(page.locator("mark")).toHaveText("needle");
+});

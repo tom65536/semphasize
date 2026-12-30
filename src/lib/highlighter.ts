@@ -138,6 +138,13 @@ export class Highlighter {
     }
   }
 
+  /** Forgets text that the page has removed, so that it can be garbage collected. */
+  prune(): void {
+    this.replacements = this.replacements.filter(({ nodes }) =>
+      nodes.some((node) => node.isConnected),
+    );
+  }
+
   /** Removes all marks and puts the original text nodes back. */
   clear(doc: Document): void {
     // Newest first: a later replacement may sit inside an earlier one.
