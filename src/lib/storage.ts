@@ -1,0 +1,71 @@
+import { createProfile, isRecord, parseProfile, sortByPriority, type Profile } from "./profiles";
+
+export const STORAGE_KEY = "semphasize";
+export const SCHEMA_VERSION = 1;
+
+/** The part of `browser.storage.local` that is used here. */
+export interface StorageArea {
+  get(key: string): Promise<Record<string, unknown>>;
+  set(items: Record<string, unknown>): Promise<void>;
+}
+
+export interface StoredData {
+  schemaVersion: number;
+  profiles: Profile[];
+}
+
+/** `migrations[n]` turns data of version n into version n + 1. */
+const migrations: Record<number, (data: Record<string, unknown>) => Record<string, unknown>> = {
+  // Version 0: unversioned data, a bare list of profiles.
+  0: (data) => ({ ...data, schemaVersion: 1 }),
+};
+
+export function defaultData(): StoredData {
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    profiles: [createProfile("seed", { terms: ["Semphasize"] })],
+  };
+}
+
+export function migrate(raw: unknown): StoredData {
+  let data: Record<string, unknown> | null = Array.isArray(raw)
+    ? { schemaVersion: 0, profiles: raw }
+    : isRecord(raw)
+      ? raw
+      : null;
+  if (!data) return defaultData();
+
+  let version = data.schemaVersion;
+  while (typeof version === "number" && version < SCHEMA_VERSION) {
+    const step = migrations[version];
+    if (!step) break;
+    data = step(data);
+    version = data.schemaVersion;
+  }
+  if (version !== SCHEMA_VERSION || !Array.isArray(data.profiles)) return defaultData();
+
+  const profiles = data.profiles.map(parseProfile).filter((profile) => profile !== null);
+  // Keep an intentionally empty list, but fall back if every entry is broken.
+  if (profiles.length === 0 && data.profiles.length > 0) return defaultData();
+  return { schemaVersion: SCHEMA_VERSION, profiles: sortByPriority(profiles) };
+}
+
+export async function loadData(area: StorageArea): Promise<StoredData> {
+  try {
+    const stored = await area.get(STORAGE_KEY);
+    return migrate(stored[STORAGE_KEY]);
+  } catch {
+    return defaultData();
+  }
+}
+
+export async function saveProfiles(area: StorageArea, profiles: readonly Profile[]): Promise<void> {
+  const data: StoredData = { schemaVersion: SCHEMA_VERSION, profiles: sortByPriority(profiles) };
+  await area.set({ [STORAGE_KEY]: data });
+}
+
+/** Writes the seed profile on first install, never overwrites existing data. */
+export async function seedIfEmpty(area: StorageArea): Promise<void> {
+  const stored = await area.get(STORAGE_KEY);
+  if (stored[STORAGE_KEY] === undefined) await area.set({ [STORAGE_KEY]: defaultData() });
+}
