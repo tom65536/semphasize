@@ -2,6 +2,8 @@
  * Runs the real model, as downloaded from Hugging Face. Only in CI:
  * `MODEL_SMOKE=1 npx vitest run --config vitest.smoke.config.ts`.
  */
+import { readFile } from "node:fs/promises";
+import * as ort from "onnxruntime-web/wasm";
 import { expect, it } from "vitest";
 import { chunkText } from "../src/lib/embedder";
 import { loadModelFiles } from "../src/lib/model-store";
@@ -30,8 +32,14 @@ it("separates related from unrelated sentences", { timeout: 600_000 }, async () 
     put: async (url: RequestInfo | URL, response: Response) =>
       void stored.set(String(url), response),
   };
-  const probe = await fetch(MULTILINGUAL.baseUrl + MULTILINGUAL.tokenizerConfig.path, {
-    headers: { origin: "chrome-extension://abc" },
+  // In the extension the runtime files are part of the package; Node cannot fetch them.
+  ort.env.wasm.numThreads = 1;
+  ort.env.wasm.wasmBinary = await readFile(
+    "node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm",
+  );
+  // The extension pages need CORS headers from the download hosts.
+  const probe = await fetch(MULTILINGUAL.baseUrl + MULTILINGUAL.model.path, {
+    headers: { origin: "chrome-extension://abc", range: "bytes=0-0" },
   });
   console.log("CORS", probe.headers.get("access-control-allow-origin"), new URL(probe.url).host);
 
