@@ -1,0 +1,57 @@
+export type Layer = "literal" | "semantic" | "keyword";
+
+export interface Span {
+  start: number;
+  end: number;
+  layer: Layer;
+  /** Not set for keywords. */
+  profileId?: string;
+  term?: string;
+  priority: number;
+}
+
+/** A stretch of text with the same marks on every layer. */
+export interface Piece {
+  start: number;
+  end: number;
+  literal?: Span;
+  semantic?: Span;
+  keyword?: Span;
+}
+
+/** Within one layer the higher priority wins, then the earlier and longer span. */
+function resolve(spans: readonly Span[]): Span[] {
+  const ranked = [...spans].sort(
+    (a, b) => a.priority - b.priority || a.start - b.start || b.end - a.end,
+  );
+  const accepted: Span[] = [];
+  for (const span of ranked) {
+    if (accepted.every((other) => span.end <= other.start || span.start >= other.end)) {
+      accepted.push(span);
+    }
+  }
+  return accepted;
+}
+
+/** Cuts overlapping layers into pieces that can each become one mark. */
+export function toPieces(spans: readonly Span[]): Piece[] {
+  const layers: Layer[] = ["literal", "semantic", "keyword"];
+  const resolved = layers.flatMap((layer) => resolve(spans.filter((s) => s.layer === layer)));
+  const cuts = [...new Set(resolved.flatMap((span) => [span.start, span.end]))].sort(
+    (a, b) => a - b,
+  );
+  const pieces: Piece[] = [];
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    const piece: Piece = { start: cuts[i]!, end: cuts[i + 1]! };
+    for (const span of resolved) {
+      if (span.start <= piece.start && span.end >= piece.end) piece[span.layer] = span;
+    }
+    if (piece.literal || piece.semantic || piece.keyword) pieces.push(piece);
+  }
+  return pieces;
+}
+
+/** Identifies the look of a piece. */
+export function pieceKey(piece: Piece): string {
+  return `${piece.literal?.profileId ?? ""}|${piece.semantic?.profileId ?? ""}|${piece.keyword ? "k" : ""}`;
+}
