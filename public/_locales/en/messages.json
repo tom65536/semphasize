@@ -21,7 +21,7 @@
     "message": "Color presets"
   },
   "terms": {
-    "message": "Terms (one per line)"
+    "message": "Queries (one per line)"
   },
   "stemming": {
     "message": "Stemming"
@@ -85,5 +85,64 @@
   },
   "importFailed": {
     "message": "This file is not a valid profile export. Your profiles are unchanged."
+  },
+  "line": {
+    "message": "Line $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "position": {
+    "message": "position $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "regexHint": {
+    "message": "Symbols are ignored. To search for them use $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_empty": {
+    "message": "empty query"
+  },
+  "error_missingOperand": {
+    "message": "search term missing"
+  },
+  "error_unbalanced": {
+    "message": "bracket not matched"
+  },
+  "error_unterminatedRegex": {
+    "message": "regular expression not closed"
+  },
+  "error_invalidRegex": {
+    "message": "invalid regular expression"
+  },
+  "error_tooLong": {
+    "message": "too long or too complex"
+  },
+  "error_invalidNumber": {
+    "message": "this number is not allowed here"
+  },
+  "error_listExpected": {
+    "message": "this operator needs a term before it or a list [ ] after it"
+  },
+  "error_joinOperand": {
+    "message": "(D) and hyphen only join terms and alternatives"
+  },
+  "importRegex": {
+    "message": "The file contains $VALUE$ queries with regular expressions. They can slow down pages.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
   }
 }

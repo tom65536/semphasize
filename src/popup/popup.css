@@ -13,6 +13,19 @@ h1 {
   font-size: 15px;
   margin: 0 0 8px;
 }
+.problems {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.problems li {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.problems .error {
+  color: light-dark(#b00020, #ff8a98);
+}
 ol {
   list-style: none;
   margin: 0;

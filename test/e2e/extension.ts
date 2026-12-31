@@ -43,7 +43,7 @@ interface ChromeStorage {
 export async function setProfiles(worker: Worker, profiles: object[]): Promise<void> {
   await worker.evaluate(async (list) => {
     const api = (globalThis as unknown as { chrome: ChromeStorage }).chrome;
-    await api.storage.local.set({ semphasize: { schemaVersion: 1, profiles: list } });
+    await api.storage.local.set({ semphasize: { schemaVersion: 3, profiles: list } });
   }, profiles);
 }
 
@@ -58,6 +58,7 @@ export function profile(id: string, color: string, terms: string[], extra: objec
     threshold: 0.55,
     enabled: true,
     priority: 0,
+    alert: "off",
     ...extra,
   };
 }

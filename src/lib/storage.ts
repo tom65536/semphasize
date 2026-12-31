@@ -1,7 +1,8 @@
 import { createProfile, isRecord, parseProfile, sortByPriority, type Profile } from "./profiles";
+import { termToQuery } from "./query/migrate";
 
 export const STORAGE_KEY = "semphasize";
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 /** The part of `browser.storage.local` that is used here. */
 export interface StorageArea {
@@ -25,6 +26,23 @@ const migrations: Record<number, (data: Record<string, unknown>) => Record<strin
     profiles: Array.isArray(data.profiles)
       ? data.profiles.map((profile: unknown) =>
           isRecord(profile) ? { alert: "off", ...profile } : profile,
+        )
+      : data.profiles,
+  }),
+  // Version 3: every term is a query.
+  2: (data) => ({
+    ...data,
+    schemaVersion: 3,
+    profiles: Array.isArray(data.profiles)
+      ? data.profiles.map((profile: unknown) =>
+          isRecord(profile) && Array.isArray(profile.terms)
+            ? {
+                ...profile,
+                terms: profile.terms.map((term: unknown) =>
+                  typeof term === "string" ? termToQuery(term) : term,
+                ),
+              }
+            : profile,
         )
       : data.profiles,
   }),

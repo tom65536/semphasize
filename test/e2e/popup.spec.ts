@@ -88,3 +88,52 @@ test("exports and imports profiles", async ({ context, worker, extensionId }) =>
   await upload("{}");
   await expect(page.locator("#status")).toContainText("unchanged");
 });
+
+test("shows syntax errors and hints, other lines keep working", async ({
+  context,
+  worker,
+  extensionId,
+}) => {
+  await setProfiles(worker, [profile("a", "#e8590c", [])]);
+  const page = await context.newPage();
+  await page.goto(FIXTURE);
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extensionId}/src/popup/index.html`);
+  await popup.locator("textarea").fill("(apple\nbananas\nc++");
+  await expect(popup.locator(".problems li")).toHaveText([
+    "Line 1, position 1: bracket not matched",
+    "Line 3: Symbols are ignored. To search for them use /c\\+\\+/",
+  ]);
+  await expect(page.locator("mark")).toHaveText("Bananas");
+});
+
+test("migrates plain terms of an older version", async ({ context, worker, extensionId }) => {
+  await worker.evaluate(async () => {
+    const api = (
+      globalThis as unknown as {
+        chrome: { storage: { local: { set(items: object): Promise<void> } } };
+      }
+    ).chrome;
+    const old = {
+      id: "a",
+      color: "#e8590c",
+      terms: ["C++", "Bananas are"],
+      mode: "literal",
+      stemming: false,
+      caseSensitive: false,
+      threshold: 0.55,
+      enabled: true,
+      priority: 0,
+      alert: "off",
+    };
+    await api.storage.local.set({ semphasize: { schemaVersion: 2, profiles: [old] } });
+  });
+  const page = await context.newPage();
+  await page.goto(FIXTURE);
+  await page.evaluate(() => document.body.insertAdjacentHTML("beforeend", "<p>C++ and C</p>"));
+  await expect(page.locator("mark")).toHaveText(["Bananas", "are", "C++"]);
+
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extensionId}/src/popup/index.html`);
+  await expect(popup.locator("textarea")).toHaveValue("/C\\+\\+/\nBananas are");
+});

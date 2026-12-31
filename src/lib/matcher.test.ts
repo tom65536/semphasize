@@ -1,52 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { createMatcher, detectLanguage, escapeRegExp, resolveOverlaps } from "./matcher";
-import { createProfile, type Profile } from "./profiles";
-
-function found(text: string, overrides: Partial<Profile>, language: "en" | "de" = "en"): string[] {
-  const match = createMatcher([createProfile("p", overrides)], language);
-  return match(text).map((m) => text.slice(m.start, m.end));
-}
+import { createMatcher, detectLanguage, resolveOverlaps } from "./matcher";
+import { createProfile } from "./profiles";
 
 describe("matcher", () => {
-  it("escapes regular expression input", () => {
-    expect(new RegExp(escapeRegExp("a.b(c)*"), "u").test("a.b(c)*")).toBe(true);
-    expect(found("C++ and Cxx, a.b and axb", { terms: ["C++", "a.b"] })).toEqual(["C++", "a.b"]);
+  it("treats every term line as a query and skips broken ones", () => {
+    const profiles = [createProfile("p", { terms: ["(broken", "data (w) base"] })];
+    const { matches, counts } = createMatcher(profiles, "en").search(["data base", "data"]);
+    expect(matches.map((list) => list.length)).toEqual([2, 0]);
+    expect(counts).toEqual({ p: 1 });
   });
 
-  it("matches on Unicode word boundaries", () => {
-    expect(found("Öl, Ölfass, Kohl and öl.", { terms: ["öl"] })).toEqual(["Öl", "öl"]);
-    expect(found("New\n  York", { terms: ["New York"] })).toEqual(["New\n  York"]);
-  });
-
-  it("respects case sensitivity", () => {
-    expect(found("US and us", { terms: ["US"] })).toEqual(["US", "us"]);
-    expect(found("US and us", { terms: ["US"], caseSensitive: true })).toEqual(["US"]);
-  });
-
-  it("stems English and German words", () => {
-    expect(found("run, runs, running, runner", { terms: ["running"], stemming: true })).toEqual([
-      "run",
-      "runs",
-      "running",
-    ]);
-    expect(found("Haus, Häuser, Hausbau", { terms: ["Haus"], stemming: true }, "de")).toEqual([
-      "Haus",
-      "Häuser",
-    ]);
-    expect(found("Search engines work", { terms: ["search engine"], stemming: true })).toEqual([
-      "Search engines",
-    ]);
-  });
-
-  it("combines stemming with case sensitivity", () => {
-    expect(
-      found("Apples apples", { terms: ["Apple"], stemming: true, caseSensitive: true }),
-    ).toEqual(["Apples"]);
+  it("searches across paragraphs", () => {
+    const profiles = [createProfile("p", { terms: ["cats (1p) dogs"] })];
+    const { matches } = createMatcher(profiles, "en").search(["cats", "dogs"]);
+    expect(matches.map((list) => list.length)).toEqual([1, 1]);
   });
 
   it("ignores disabled and semantic profiles", () => {
-    expect(found("a", { terms: ["a"], enabled: false })).toEqual([]);
-    expect(found("a", { terms: ["a"], mode: "semantic" })).toEqual([]);
+    const profiles = [
+      createProfile("a", { terms: ["x"], enabled: false }),
+      createProfile("b", { terms: ["x"], mode: "semantic" }),
+    ];
+    expect(createMatcher(profiles, "en").search(["x"]).counts).toEqual({ a: 0, b: 0 });
   });
 
   it("detects the language", () => {
@@ -58,13 +33,11 @@ describe("matcher", () => {
   });
 
   it("resolves overlaps by priority, not by position", () => {
-    const match = createMatcher(
-      [
-        createProfile("low", { terms: ["big data"], priority: 1 }),
-        createProfile("high", { terms: ["data"], priority: 0 }),
-      ],
-      "en",
-    );
-    expect(resolveOverlaps(match("big data")).map((m) => m.profileId)).toEqual(["high"]);
+    const profiles = [
+      createProfile("low", { terms: ["/big-data/"], priority: 1 }),
+      createProfile("high", { terms: ["data"], priority: 0 }),
+    ];
+    const { matches } = createMatcher(profiles, "en").search(["big-data"]);
+    expect(resolveOverlaps(matches[0]!).map((m) => m.profileId)).toEqual(["high"]);
   });
 });

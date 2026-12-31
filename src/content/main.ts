@@ -1,41 +1,39 @@
 import { browser } from "../lib/compat";
 import { collectSegments, Highlighter, MARK_SELECTOR } from "../lib/highlighter";
-import { createMatcher, detectLanguage, type Match } from "../lib/matcher";
+import { createMatcher, detectLanguage, type Matcher } from "../lib/matcher";
 import { isContentRequest, type Stats } from "../lib/messages";
 import type { Profile } from "../lib/profiles";
-import { countAlerts, countHits } from "../lib/stats";
+import { countAlerts } from "../lib/stats";
 import { loadData, STORAGE_KEY } from "../lib/storage";
 import { ScrollMarkers } from "./markers";
 
 const DEBOUNCE_MS = 500;
 const SLICE_MS = 4;
-const MAX_ROOTS = 100;
 
 const highlighter = new Highlighter();
 const markers = new ScrollMarkers(document);
 let profiles: Profile[] = [];
-let match: (text: string) => Match[] = () => [];
+let matcher: Matcher = createMatcher([], "en");
 let generation = 0;
 let queue = Promise.resolve();
+/** A scan that has not started yet covers all changes made until then. */
+let waiting = false;
 let scanMs = 0;
-const pending = new Set<Node>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 let reloadTimer: ReturnType<typeof setTimeout> | undefined;
 
 const observer = new MutationObserver((records) => collect(records));
 
+/**
+ * Text that appears or disappears can change hits elsewhere (sentence,
+ * paragraph and NOT operators), so every change leads to a full scan.
+ */
 function collect(records: MutationRecord[]): void {
-  for (const record of records) {
-    if (record.type === "characterData") pending.add(record.target);
-    else record.addedNodes.forEach((node) => pending.add(node));
-  }
   // No restart of a running timer: a page that keeps changing would never be scanned.
-  if (pending.size === 0 || timer !== undefined) return;
+  if (records.length === 0 || timer !== undefined) return;
   timer = setTimeout(() => {
     timer = undefined;
-    const roots = pending.size > MAX_ROOTS ? [document.body] : [...pending];
-    pending.clear();
-    schedule(roots);
+    schedule();
   }, DEBOUNCE_MS);
 }
 
@@ -46,31 +44,56 @@ function write(change: () => void): void {
   observer.takeRecords();
 }
 
-async function scan(roots: Node[], run: number): Promise<void> {
+async function scan(run: number): Promise<void> {
   const started = performance.now();
   let slice = started;
-  const styles = new Map(profiles.map((profile) => [profile.id, profile]));
-  highlighter.prune();
-  for (const root of roots) {
-    if (!root.isConnected) continue;
-    for (const segment of collectSegments(root)) {
-      if (run !== generation) return;
-      const matches = match(segment.text);
-      if (matches.length > 0) write(() => highlighter.apply(segment, matches, styles));
-      if (performance.now() - slice > SLICE_MS) {
-        await new Promise((resolve) => setTimeout(resolve, 0));
-        slice = performance.now();
-      }
+  const pause = async (): Promise<boolean> => {
+    if (performance.now() - slice > SLICE_MS) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      slice = performance.now();
     }
+    return run === generation;
+  };
+
+  highlighter.prune();
+  const styles = new Map(profiles.map((profile) => [profile.id, profile]));
+  const segments = collectSegments(document.body, true);
+  for (const segment of segments) {
+    matcher.prepare(segment.text);
+    if (!(await pause())) return;
+  }
+  const { matches, counts } = matcher.search(segments.map((segment) => segment.text));
+  for (const [index, segment] of segments.entries()) {
+    if (!(await pause())) return;
+    write(() => highlighter.sync(segment, matches[index]!, styles));
   }
   scanMs = performance.now() - started;
   markers.update();
-  report();
+  report(counts);
 }
 
-function schedule(roots: Node[]): void {
-  const run = generation;
-  queue = queue.then(() => scan(roots, run)).catch((error: unknown) => console.error(error));
+function schedule(): void {
+  if (waiting) return;
+  waiting = true;
+  queue = queue
+    .then(() => {
+      waiting = false;
+      return scan(generation);
+    })
+    .catch((error: unknown) => console.error(error));
+}
+
+function stats(): Stats {
+  const texts = collectSegments(document.body, true).map((segment) => segment.text);
+  return { counts: matcher.search(texts).counts, scanMs };
+}
+
+/** Sends the number of fulfilled alerts to the toolbar icon. */
+function report(counts: Record<string, number>): void {
+  const alerts = countAlerts(counts, profiles);
+  void browser.runtime
+    .sendMessage({ protocolVersion: 1, type: "badge", alerts })
+    .catch(() => undefined);
 }
 
 async function reload(): Promise<void> {
@@ -78,23 +101,9 @@ async function reload(): Promise<void> {
   const data = await loadData(browser.storage.local);
   if (run !== generation) return;
   profiles = data.profiles;
-  match = createMatcher(profiles, detectLanguage(document.documentElement.lang));
+  matcher = createMatcher(profiles, detectLanguage(document.documentElement.lang));
   write(() => highlighter.clear(document));
-  schedule([document.body]);
-}
-
-function stats(): Stats {
-  const texts = collectSegments(document.body, true).map((segment) => segment.text);
-  return { counts: countHits(texts, match, profiles), scanMs };
-}
-
-/** Sends the number of fulfilled alerts to the toolbar icon. */
-function report(): void {
-  const wanted = profiles.some((profile) => profile.alert !== "off");
-  const alerts = wanted ? countAlerts(stats().counts, profiles) : 0;
-  void browser.runtime
-    .sendMessage({ protocolVersion: 1, type: "badge", alerts })
-    .catch(() => undefined);
+  schedule();
 }
 
 browser.runtime.onMessage.addListener((message: unknown) =>

@@ -62,3 +62,28 @@ test("highlights new text on a page that never stops changing", async ({ context
   });
   await expect(page.locator("mark", { hasText: "needle" })).toBeVisible();
 });
+
+test("updates hits elsewhere when text appears or disappears", async ({ context, worker }) => {
+  await setProfiles(worker, [profile("p", "#e8590c", ["pears (nots) kiwi", "bananas (1p) kiwi"])]);
+  const page = await context.newPage();
+  await page.goto(FIXTURE);
+  const mark = (term: string) => page.locator(`mark[data-sh-term="${term}"]`);
+  await expect(mark("pears (nots) kiwi")).toHaveText("pears");
+  await expect(mark("bananas (1p) kiwi")).toHaveCount(0);
+
+  // The new paragraph creates a hit in an earlier one.
+  await page.evaluate(() =>
+    document.querySelector("#split")!.insertAdjacentHTML("afterend", '<p id="new">kiwi</p>'),
+  );
+  await expect(mark("bananas (1p) kiwi")).toHaveText(["Bananas", "kiwi"]);
+  // Text in the same sentence removes a hit.
+  await page.evaluate(() => document.querySelector("h1")!.append(" and kiwi"));
+  await expect(mark("pears (nots) kiwi")).toHaveCount(0);
+
+  await page.evaluate(() => {
+    document.querySelector("#new")!.remove();
+    document.querySelector("h1")!.lastChild!.remove();
+  });
+  await expect(mark("pears (nots) kiwi")).toHaveText("pears");
+  await expect(mark("bananas (1p) kiwi")).toHaveCount(0);
+});
