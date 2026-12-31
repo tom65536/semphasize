@@ -14,12 +14,12 @@ describe("import and export", () => {
 
   it("rejects invalid files as a whole", () => {
     const file = (extra: object) =>
-      JSON.stringify({ format: EXPORT_FORMAT, schemaVersion: 2, profiles, ...extra });
+      JSON.stringify({ format: EXPORT_FORMAT, schemaVersion: 3, profiles, ...extra });
     for (const broken of [
       "no json",
       "[]",
       file({ format: "other" }),
-      file({ schemaVersion: 3 }),
+      file({ schemaVersion: 4 }),
       file({ profiles: [profiles[0], {}] }),
       file({ profiles: [profiles[0], profiles[0]] }),
     ]) {

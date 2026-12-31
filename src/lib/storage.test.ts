@@ -54,7 +54,10 @@ describe("storage", () => {
 
   it("migrates unversioned data", () => {
     expect(migrate([a]).profiles).toHaveLength(1);
-    expect(migrate([a]).schemaVersion).toBe(2);
+    expect(migrate([a]).schemaVersion).toBe(3);
+    expect(
+      migrate({ schemaVersion: 2, profiles: [{ ...a, terms: ["C++"] }] }).profiles[0]?.terms,
+    ).toEqual(["/C\\+\\+/"]);
     const old: Partial<typeof a> = { ...a };
     delete old.alert;
     expect(migrate({ schemaVersion: 1, profiles: [old] }).profiles[0]?.alert).toBe("off");

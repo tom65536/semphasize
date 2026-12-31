@@ -93,9 +93,89 @@ interface Replacement {
   nodes: Node[];
 }
 
+interface Range {
+  start: number;
+  end: number;
+  profileId: string;
+}
+
+/** The ranges that are currently marked in a paragraph. */
+function marked(segment: Segment): Range[] {
+  const result: Range[] = [];
+  let offset = 0;
+  for (const node of segment.nodes) {
+    const profileId = node.parentElement?.matches(MARK_SELECTOR)
+      ? node.parentElement.dataset.shProfile
+      : undefined;
+    if (profileId !== undefined) {
+      result.push({ start: offset, end: offset + node.data.length, profileId });
+    }
+    offset += node.data.length;
+  }
+  return result;
+}
+
+/** Comparable form: touching ranges of one profile count as one. */
+function signature(ranges: readonly Range[]): string {
+  const merged: Range[] = [];
+  for (const { start, end, profileId } of ranges) {
+    const previous = merged[merged.length - 1];
+    if (previous && previous.end === start && previous.profileId === profileId) previous.end = end;
+    else merged.push({ start, end, profileId });
+  }
+  return merged.map((range) => `${range.start}:${range.end}:${range.profileId}`).join(" ");
+}
+
 export class Highlighter {
   private replacements: Replacement[] = [];
   private nextId = 0;
+
+  /**
+   * Brings the marks of a paragraph up to date. Paragraphs that are already
+   * marked correctly stay untouched.
+   */
+  sync(
+    segment: Segment,
+    matches: readonly Match[],
+    styles: ReadonlyMap<string, ProfileStyle>,
+  ): void {
+    // The page may have changed the text while the scan was yielding.
+    if (segment.nodes.map((node) => node.data).join("") !== segment.text) return;
+    if (signature(marked(segment)) === signature(resolveOverlaps(matches))) return;
+    this.apply({ nodes: this.unmark(segment), text: segment.text }, matches, styles);
+  }
+
+  /** Removes the marks of one paragraph and returns its text nodes. */
+  private unmark(segment: Segment): Text[] {
+    const byPart = new Map<Node, Replacement>();
+    for (const replacement of this.replacements) {
+      for (const node of replacement.nodes) byPart.set(node, replacement);
+    }
+    const restored = new Set<Replacement>();
+    const result: Text[] = [];
+    for (const node of segment.nodes) {
+      const mark = node.parentElement?.matches(MARK_SELECTOR) ? node.parentElement : null;
+      const replacement = byPart.get(mark ?? node);
+      if (replacement) {
+        if (restored.has(replacement)) continue;
+        const { original, nodes } = replacement;
+        const intact =
+          nodes.every((part) => part.isConnected) &&
+          nodes.map((part) => part.textContent).join("") === original.data;
+        if (intact) {
+          nodes[0]!.parentNode!.insertBefore(original, nodes[0]!);
+          for (const part of nodes) part.parentNode!.removeChild(part);
+          restored.add(replacement);
+          result.push(original);
+          continue;
+        }
+      }
+      mark?.replaceWith(node);
+      result.push(node);
+    }
+    this.replacements = this.replacements.filter((replacement) => !restored.has(replacement));
+    return result;
+  }
 
   apply(
     segment: Segment,
