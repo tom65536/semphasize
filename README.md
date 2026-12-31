@@ -2,8 +2,27 @@
 
 Semantic Highlighter Browser Extension
 
-Phase 1 (see [docs/plan/PLAN.md](docs/plan/PLAN.md)) highlights the terms of several profiles
-at once, each with a colored underline. Semantic highlighting is not implemented yet.
+Highlights the queries of several search profiles at once, each with a colored underline.
+Semantic highlighting is not implemented yet (see [docs/plan/PLAN.md](docs/plan/PLAN.md)).
+
+## Queries
+
+Each line of a profile is one query; a match of any line is highlighted.
+
+| Input | Meaning |
+|---|---|
+| `car#`, `car?`, `car!` | zero or one, any number of, exactly one more character |
+| `Müller`, `Maß` | also finds Mueller, Muller, Mass, Mas (not the other way round) |
+| `/c\+\+/`, `<<c#>>` | regular expression for one whole word |
+| `a , b` | `a` or `b` |
+| `a b`, `a (2W) b` | `a` before `b` with at most 0 or 2 words between |
+| `a (2A) b` | the same in any order |
+| `a (S) b`, `a (1P) b` | same sentence, at most one paragraph apart |
+| `a (NOTW) b`, `(NOTS)`, `(NOTP)` | `a` unless `b` follows directly, is in the same sentence or paragraph |
+| `(3A)[a b c]` | all terms within one window with at most 3 other words |
+| `data-base`, `data (D) base` | written together, hyphenated or apart |
+
+Operators may be written in lower case. Round brackets change the order of evaluation.
 
 ## Install
 

@@ -21,7 +21,7 @@
     "message": "Farbvorschläge"
   },
   "terms": {
-    "message": "Suchbegriffe (einer pro Zeile)"
+    "message": "Suchanfragen (eine pro Zeile)"
   },
   "stemming": {
     "message": "Wortstammsuche"
@@ -85,5 +85,64 @@
   },
   "importFailed": {
     "message": "Diese Datei ist kein gültiger Profil-Export. Deine Profile bleiben unverändert."
+  },
+  "line": {
+    "message": "Zeile $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "position": {
+    "message": "Position $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "regexHint": {
+    "message": "Sonderzeichen werden ignoriert. Zum Suchen: $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_empty": {
+    "message": "leere Anfrage"
+  },
+  "error_missingOperand": {
+    "message": "Suchbegriff fehlt"
+  },
+  "error_unbalanced": {
+    "message": "Klammer ohne Gegenstück"
+  },
+  "error_unterminatedRegex": {
+    "message": "regulärer Ausdruck nicht abgeschlossen"
+  },
+  "error_invalidRegex": {
+    "message": "ungültiger regulärer Ausdruck"
+  },
+  "error_tooLong": {
+    "message": "zu lang oder zu komplex"
+  },
+  "error_invalidNumber": {
+    "message": "diese Zahl ist hier nicht erlaubt"
+  },
+  "error_listExpected": {
+    "message": "der Operator braucht einen Begriff davor oder eine Liste [ ] dahinter"
+  },
+  "error_joinOperand": {
+    "message": "(D) und Bindestrich verbinden nur Begriffe und Alternativen"
+  },
+  "importRegex": {
+    "message": "Die Datei enthält $VALUE$ Anfragen mit regulären Ausdrücken. Diese können Seiten verlangsamen.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
   }
 }

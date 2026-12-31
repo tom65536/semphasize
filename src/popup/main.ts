@@ -10,6 +10,8 @@ import {
   type Profile,
   type ProfileAlert,
 } from "../lib/profiles";
+import { regexHints } from "../lib/query/migrate";
+import { parseQuery, QueryError } from "../lib/query/parser";
 import { loadData, saveProfiles } from "../lib/storage";
 
 const app = document.querySelector<HTMLElement>("#app")!;
@@ -61,6 +63,24 @@ function button(label: string, title: string, click: () => void, disabled = fals
   return node;
 }
 
+/** Lists syntax errors and hints for the query lines of a profile. */
+function showProblems(list: HTMLElement, text: string): void {
+  const items = text.split("\n").flatMap((query, index) => {
+    if (!query.trim()) return [];
+    const line = t("line", index + 1);
+    try {
+      parseQuery(query);
+    } catch (error) {
+      if (!(error instanceof QueryError)) throw error;
+      const position = t("position", error.position + 1);
+      const message = `${line}, ${position}: ${t(`error_${error.code}`)}`;
+      return [element("li", { className: "error" }, message)];
+    }
+    return regexHints(query).map((regex) => element("li", {}, `${line}: ${t("regexHint", regex)}`));
+  });
+  list.replaceChildren(...items);
+}
+
 function item(profile: Profile, index: number): Node {
   const { id } = profile;
   const color = element("input", { type: "color", value: profile.color, title: t("color") });
@@ -76,15 +96,19 @@ function item(profile: Profile, index: number): Node {
     return swatch;
   });
 
+  const problems = element("ul", { className: "problems", role: "status" });
+  showProblems(problems, profile.terms.join("\n"));
+
   const terms = element("textarea", {
     rows: 3,
     value: profile.terms.join("\n"),
     placeholder: t("terms"),
     ariaLabel: t("terms"),
   });
-  terms.addEventListener("input", () =>
-    update(id, { terms: normalizeTerms(terms.value.split("\n")) }),
-  );
+  terms.addEventListener("input", () => {
+    showProblems(problems, terms.value);
+    update(id, { terms: normalizeTerms(terms.value.split("\n")) });
+  });
 
   const alert = element(
     "select",
@@ -110,6 +134,7 @@ function item(profile: Profile, index: number): Node {
       ...presets,
     ),
     terms,
+    problems,
     element(
       "div",
       { className: "row" },

@@ -152,6 +152,18 @@ function join(operands: Node[], at: number): Node {
   return oneOf(results);
 }
 
+export function usesRegex(node: Node): boolean {
+  switch (node.type) {
+    case "leaf":
+      return node.pieces.some((piece) => piece.kind === "regex");
+    case "or":
+    case "window":
+      return node.items.some(usesRegex);
+    default:
+      return usesRegex(node.left) || usesRegex(node.right);
+  }
+}
+
 export function parseQuery(query: string): Node {
   if (query.length > MAX_QUERY_LENGTH) throw new QueryError("tooLong", MAX_QUERY_LENGTH);
   const lexemes = lex(query);

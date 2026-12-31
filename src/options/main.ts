@@ -1,5 +1,7 @@
 import { browser } from "../lib/compat";
 import { t } from "../lib/i18n";
+import type { Profile } from "../lib/profiles";
+import { parseQuery, usesRegex } from "../lib/query/parser";
 import { loadData, saveProfiles } from "../lib/storage";
 import { exportProfiles, importProfiles } from "../lib/transfer";
 
@@ -23,6 +25,21 @@ exportButton.addEventListener("click", () => {
   });
 });
 
+/** Imported regular expressions come from someone else, so point them out. */
+function question(profiles: readonly Profile[]): string {
+  const regexes = profiles.flatMap((profile) => profile.terms).filter(hasRegex).length;
+  const confirmation = t("importConfirm", profiles.length);
+  return regexes > 0 ? `${t("importRegex", regexes)}\n\n${confirmation}` : confirmation;
+}
+
+function hasRegex(query: string): boolean {
+  try {
+    return usesRegex(parseQuery(query));
+  } catch {
+    return false;
+  }
+}
+
 input.addEventListener("change", () => {
   const file = input.files?.[0];
   if (!file) return;
@@ -31,7 +48,7 @@ input.addEventListener("change", () => {
     const profiles = importProfiles(text);
     if (!profiles) {
       status.textContent = t("importFailed");
-    } else if (confirm(t("importConfirm", profiles.length))) {
+    } else if (confirm(question(profiles))) {
       await saveProfiles(browser.storage.local, profiles);
       status.textContent = t("importDone", profiles.length);
     }
