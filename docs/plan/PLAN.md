@@ -121,6 +121,94 @@ Milestone: `phase-1-mvp`. Ziel: installierbare Extension, die mehrere farbige Pr
 
 ---
 
+# Phase 1b – Query-Syntax (#17)
+
+Milestone: `phase-1b-query`. Ziel: Suchprofile verstehen eine an DEPATISnet angelehnte Abfragesyntax. Setzt Phase 1 voraus und kommt vor Phase 2.
+
+## Syntax
+
+**Worttrenner:** Unicode-Leerzeichen und Zeilentrenner, Satzzeichen, Bindestrich, sonstige Nicht-Wortzeichen und die Operatoren. `@` trennt nicht.
+
+**Zeichen im Suchbegriff:**
+
+| Eingabe | Bedeutung |
+|---|---|
+| `#` | null oder ein Zeichen |
+| `?` | null oder mehr Zeichen |
+| `!` | genau ein Zeichen |
+| `ä`, `ö`, `ü` | findet auch `ae`/`a`, `oe`/`o`, `ue`/`u` |
+| `ß` | findet auch `ss` und `s` |
+| `/…/`, `<<…>>` | regulärer Ausdruck für ein einzelnes Wort |
+
+Die Erweiterung gilt nur in diese Richtung: `ue` in der Abfrage findet nicht `ü`.
+
+**Operatoren** (Groß- und Kleinschreibung sind gleich, z. B. `(4W)` = `(4w)`):
+
+| Operator | Bedeutung | Bindung |
+|---|---|---|
+| `a , b` | `a` oder `b` | 0 |
+| `a (nW) b` | `a` vor `b`, höchstens `n` Wörter dazwischen | 1 |
+| `a (nA) b` | wie `nW`, Reihenfolge beliebig | 1 |
+| `a (W) b`, `a (A) b`, `a b` | `(0W)`, `(0A)`, `(0W)` | 1 |
+| `a (nS) b`, `(S)` | höchstens `n` Sätze Abstand, `(S)` = derselbe Satz | 1 |
+| `a (nP) b`, `(P)` | höchstens `n` Absätze Abstand, `(P)` = derselbe Absatz | 1 |
+| `a (NOTW) b` | `a`, wenn nicht direkt `b` folgt | 1 |
+| `a (NOTS) b`, `a (NOTP) b` | `a`, wenn `b` nicht im selben Satz bzw. Absatz steht | 1 |
+| `(nW)[a b …]` (auch `A`, `S`, `P`) | alle Begriffe in **einem** gemeinsamen Fenster, z. B. `(3A)`: höchstens 3 andere Wörter im ganzen Fund | 1 |
+| `a (D) b`, `a-b` | `ab , a (W) b` | 2 |
+| `(D)[a b …]` | `(D)` zwischen allen Begriffen | 2 |
+
+Runde Klammern ändern die Rangfolge. `(D)` wird über Alternativen aufgelöst: `(a,b)-c` = `a-c , b-c`.
+
+## Überlagerte Token
+
+Der Seitentext wird an den Worttrennern in Grundtoken zerlegt. Enthält ein Stück zwischen zwei Leerzeichen Sonderzeichen, entsteht an derselben Position zusätzlich ein überlagertes Token:
+
+| Text | Grundtoken | Überlagertes Token |
+|---|---|---|
+| `C++` | C | C++ |
+| `(C#),` | C | C# |
+| `.NET.` | NET | .NET |
+| `client-server` | client, server | client-server (über beide Positionen) |
+
+- Klammern und Anführungszeichen außen sowie Satzzeichen am Ende werden entfernt, ein führender Punkt bleibt.
+- Normale Begriffe treffen nur Grundtoken, reguläre Ausdrücke treffen beide und müssen auf das ganze Token passen (`/c\+\+/`).
+- Überlagerte Token zählen bei Abständen nicht als zusätzliche Wörter.
+
+## 1b.1 Parser und Suchbegriffe
+- [ ] `src/lib/query/parser.ts`: eigener Parser, Syntaxbaum, Fehler mit Position
+- [ ] `src/lib/query/tokenizer.ts`: Grundtoken und überlagerte Token mit Wort-, Satz- (`Intl.Segmenter`) und Absatznummer
+- [ ] Wildcards, Umlaute und reguläre Ausdrücke als Muster für ein Token, mit Zwischenspeicher pro Token
+- [ ] Stemming nur für Begriffe ohne Wildcards und Regex; „Groß-/Kleinschreibung" gilt für alle Begriffe
+
+**Akzeptanzkriterien:**
+- [ ] Unit-Tests für jede Zeile der Tabellen oben
+
+## 1b.2 Wortabstände
+- [ ] `,`, `W`, `A`, `D`, `NOTW`, Listen und Klammern auswerten
+- [ ] Nur die gefundenen Begriffe markieren, nicht die Wörter dazwischen; bei `NOT…` nur `a`
+
+**Akzeptanzkriterien:**
+- [ ] Unit-Tests je Operator, auch geschachtelt; Literal-Budget aus 1.3 wird eingehalten
+
+## 1b.3 Sätze und Absätze
+- [ ] `S`, `P`, `NOTS`, `NOTP` auswerten
+- [ ] Umbau des Rescans: Token pro Block zwischenspeichern, Abfrage über das ganze Dokument auswerten, nur geänderte Markierungen anpassen
+
+**Akzeptanzkriterien:**
+- [ ] E2E: nachgeladener Text erzeugt und entfernt Treffer an anderer Stelle korrekt
+
+## 1b.4 Popup und Migration
+- [ ] Jede Zeile eines Profils ist eine Abfrage, Zeilen sind Alternativen
+- [ ] Migration vorhandener Begriffe in gleichbedeutende Abfragen
+- [ ] Syntaxfehler anzeigen; Hinweis mit passender Regex, wenn z. B. `c++` ohne Regex eingegeben wird
+- [ ] Länge regulärer Ausdrücke begrenzen; beim Import auf enthaltene Regex hinweisen
+
+**Akzeptanzkriterien:**
+- [ ] E2E: Fehleranzeige und Migration
+
+---
+
 # Phase 2 – Semantic (Modell, Embeddings, Threshold-UI)
 
 Milestone: `phase-2-semantic`. Ziel: semantische Markierung lokal per Transformers.js; alle Regeln aus AGENTS.md 4.1–4.5.
