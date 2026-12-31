@@ -8,7 +8,7 @@ Core behavior modeled on **HighlightThis**: user-defined highlight word lists ar
 
 Product-critical features (keep these first-class in the architecture):
 
-1. **Multiple simultaneous search profiles.** Any number of highlighting profiles (word lists / queries), each with its own color and settings, are highlighted at once, each in its own color. A profile is a first-class entity: `Profile {id, color, terms, mode: 'literal'|'semantic', stemming, caseSensitive, threshold, enabled, priority}`. Profiles have no name. `stemming` and `caseSensitive` apply to term-based (`literal`) highlighting only; `threshold` applies to `semantic` only. Term matching works on word boundaries; a search syntax with truncation and operators will be specified later (do not invent it). Styling follows section 4.8. Overlapping matches resolve by profile priority (user-configurable order), never by random DOM order.
+1. **Multiple simultaneous search profiles.** Any number of highlighting profiles (word lists / queries), each with its own color and settings, are highlighted at once, each in its own color. A profile is a first-class entity: `Profile {id, color, terms, mode: 'literal'|'semantic', stemming, caseSensitive, threshold, enabled, priority}`. Profiles have no name. `stemming` and `caseSensitive` apply to term-based (`literal`) highlighting only; `threshold` applies to `semantic` only. For `literal` profiles every entry of `terms` is one query in the syntax of section 4.10; the entries are alternatives. Styling follows section 4.8. Overlapping matches resolve by profile priority (user-configurable order), never by random DOM order.
 2. **Search-query capture.** The extension offers to adopt the query from the user's last web search (Google, Bing, DuckDuckGo, etc., detected via a content script on the SERP) as a new highlighting profile. This is an explicit user action (suggestion in the popup), never automatic. Extract the query from SERP URL parameters (`q`, `p`, `text`, …) with a per-engine matcher table in `src/lib/serp.ts`.
 3. **Relevant-snippets sidebar.** A sidebar (Chrome: side panel; Firefox: `sidebar_action`) shows the most relevant snippets of the current page for each active profile, clickable to scroll to the highlighted passage. Snippet ranking uses **Manifold Ranking** (graph-based semi-supervised ranking over the chunk similarity graph), so ranking considers both the match score to the profile terms AND the document context: scores propagate along the k-NN similarity graph, weighted by chunk centrality to the document's overall focus. Implement in `src/lib/ranking.ts` as a pure, DOM-free function.
 
@@ -39,7 +39,8 @@ src/
   sidebar/          # side panel (Chrome) / sidebar_action (Firefox): relevant snippets per profile
   lib/
     highlighter.ts  # TreeWalker-based text segmentation + <mark> application
-    matcher.ts      # literal matcher (word-boundary regex, stems)
+    matcher.ts      # runs the queries of all profiles over the document
+    query/          # parser, tokenizer, term patterns, evaluator, migration of plain terms
     profiles.ts     # Profile entity, priority-based conflict resolution
     serp.ts         # SERP engine table, query extraction from URL params
     ranking.ts      # Manifold Ranking over chunk similarity graph (pure, DOM-free)
@@ -76,7 +77,7 @@ Validate all messages with a small schema guard (hand-written or Zod); fail clos
 
 1. On load (and on `MutationObserver` / SPA route change): collect text nodes with a `TreeWalker` (skip `script`, `style`, `noscript`, `textarea`, already-highlighted nodes, and elements matching user exclusion selectors like `contenteditable`).
 2. Segment into chunks: whole sentences where possible (split on sentence boundaries, max ~256 tokens, overlap one sentence).
-3. Literal match pass first (fast, regex word boundaries with Unicode property escapes); semantic pass second, only for enabled terms. Run **all active profiles in one scan**: collect matches for every enabled profile, then resolve overlapping matches by profile priority.
+3. Literal query pass first (section 4.10); semantic pass second, only for enabled terms. Run **all active profiles in one scan**: collect matches for every enabled profile, then resolve overlapping matches by profile priority. Queries are evaluated over the whole document, because sentence, paragraph and NOT operators can change hits far from a changed node: every rescan covers the document, tokens are cached per block, and only differing marks are updated.
 4. Apply highlights with `<mark data-sh-id="..." data-sh-term="..." data-sh-profile="..." data-sh-kind="literal|semantic">` (extracted keywords: see 4.9) styled with the profile's color (CSS custom properties, one class per profile). Never use `innerHTML` on untrusted text; build nodes with `document.createTextNode`.
 5. `document.title`, `INPUT`, and `TEXTAREA` values are excluded from highlighting but included in page-embedding scope where cheap.
 6. Debounce re-scans (500 ms) and cap nodes scanned per mutation burst to keep Jank low; yield to the event loop every ~4 ms of work.
@@ -128,6 +129,15 @@ Validate all messages with a small schema guard (hand-written or Zod); fail clos
 - RAKE needs a stop word list per language (en, de initially).
 - Keyword marks use `data-sh-kind="keyword"` and carry no profile attributes.
 
+### 4.10 Query syntax
+
+The reference for syntax and tokenization is phase 1b in `docs/plan/PLAN.md` (from issue #17). Do not extend it without approval.
+
+- Terms with wildcards (`#`, `?`, `!`), umlaut expansion (`ä` also finds `ae` and `a`, `ß` also `ss` and `s`; not the reverse) and regular expressions (`/…/`, `<<…>>`) for one whole token.
+- Operators, case-insensitive: `,` `(nW)` `(nA)` `(nS)` `(nP)` `(NOTW)` `(NOTS)` `(NOTP)` `(D)` / `-`, lists `(nW)[…]`, round brackets.
+- Text is split at everything but letters, digits and `@`. Chunks with special characters get an additional overlaid token at the same position (`C++`), which only regular expressions match.
+- No term or operator may cause catastrophic backtracking or unbounded memory use; user-written regular expressions are limited in length, and imports point them out.
+
 ## 5. Browser Compatibility Rules
 
 - Use `browser.*` namespaced APIs via `compat.ts`; use `webextension-polyfill` only if needed, never raw `chrome.*` in shared code.
@@ -138,8 +148,8 @@ Validate all messages with a small schema guard (hand-written or Zod); fail clos
 ## 6. Coding Standards
 
 - Strict TypeScript, no `any` without a comment justifying it; `noUncheckedIndexedAccess` on.
-- Pure functions for `matcher.ts`, `similarity.ts`, chunking, and scoring — keep them DOM-free so they are unit-testable.
-- Regex for literal matching must be constructed with `u` flag and escaped term input (`term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')`).
+- Pure functions for `matcher.ts`, `query/`, `similarity.ts`, chunking, and scoring — keep them DOM-free so they are unit-testable.
+- Regular expressions built from term text must use the `u` flag and escape the input (`escapeRegExp` in `src/lib/query/pattern.ts`). Terms with wildcards are matched without backtracking.
 - All storage reads/writes go through `storage.ts` with versioned schema and a migration function per version.
 - No default exports in `lib/`; named exports only.
 - Accessibility: text must keep ≥ 4.5:1 contrast against semantic background colors; a high-visibility mode must stay within the styles in 4.8.
@@ -154,7 +164,7 @@ Validate all messages with a small schema guard (hand-written or Zod); fail clos
 
 ## 8. Testing
 
-- Unit tests for chunking, regex escaping, cosine similarity, Manifold Ranking (convergence, ranking quality on a synthetic corpus, performance budget), profile priority conflict resolution, SERP query extraction per engine, storage migrations (Vitest).
+- Unit tests for the query syntax (every operator and wildcard), chunking, regex escaping, cosine similarity, Manifold Ranking (convergence, ranking quality on a synthetic corpus, performance budget), profile priority conflict resolution, SERP query extraction per engine, storage migrations (Vitest).
 - E2E: fixture pages with known terms and near-synonyms; assert literal and semantic highlights both appear, that multiple profiles highlight simultaneously in their distinct colors, and that nothing appears when semantic is disabled. Sidebar test: correct snippets, scroll-to-highlight on click.
 - Cross-browser: run the suite on Chromium and Firefox via Playwright before any release commit.
 - Add a smoke test that the extension package loads in Firefox with `web-ext run` without remote-code warnings.
