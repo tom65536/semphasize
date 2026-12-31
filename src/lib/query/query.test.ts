@@ -132,6 +132,9 @@ describe("word operators", () => {
     expect(find("(1W)[a b c]", "a b x c")).toBe("a|b|c");
     expect(find("(1W)[a b c]", "a c b")).toBe("");
     expect(find("(W)[a,x b]", "x b")).toBe("x|b");
+    // Every occurrence that fits is highlighted, not only the first one.
+    expect(find("(2A)[a b]", "a b b x b x x x b")).toBe("a|b|b");
+    expect(find("(2W)[a b]", "a a b b")).toBe("a|a|b|b");
   });
 });
 
@@ -183,6 +186,26 @@ describe("errors and limits", () => {
     expect(error("(w) a")).toBe("listExpected 0");
     expect(error("(a b)-c")).toBe("joinOperand 5");
     expect(error("and/or c++ e.g. - x")).toBe("ok");
+  });
+
+  it("stays fast with frequent words and large distances", () => {
+    const text = "the cat and the dog saw the big red house today. ".repeat(10);
+    const tokens = combine(Array.from({ length: 100 }, () => tokenizeParagraph(text)));
+    const options: Options = { caseSensitive: false, stemming: false, language: "en" };
+    for (const query of [
+      "(1000a)[the and cat dog red]",
+      "(1000p)[the and cat dog]",
+      "the (100p) and",
+    ]) {
+      const start = performance.now();
+      const leaves = new Set(
+        compileQuery(parseQuery(query), options)(tokens).flatMap((hit) => hit.leaves),
+      );
+      expect(performance.now() - start).toBeLessThan(2000);
+      // Nothing is lost towards the end of the document.
+      expect(Math.max(...leaves)).toBeGreaterThan(tokens.length - 15);
+    }
+    expect(find("?a?a?a?a?a?a?b", "a".repeat(200))).toBe("");
   });
 
   it("counts hits without overlaps", () => {

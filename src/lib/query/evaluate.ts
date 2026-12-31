@@ -81,28 +81,37 @@ function between(
   }
 }
 
-function near(left: Hit[], right: Hit[], max: number, ordered: boolean): Hit[] {
-  const result = new Hits();
-  const byEnd = [...right].sort((a, b) => a.to - b.to);
+/**
+ * Unites every hit on the left with its partners. If there are too many pairs,
+ * only those are kept that highlight something new.
+ */
+function pairs(left: Hit[], partners: (a: Hit, use: (b: Hit) => void) => void): Hit[] {
+  let total = 0;
   for (const a of left) {
-    between(
-      right,
-      (b) => b.from,
-      a.to + 1,
-      a.to + 1 + max,
-      (b) => result.add(unite(a, b)),
-    );
-    if (!ordered) {
-      between(
-        byEnd,
-        (b) => b.to,
-        a.from - 1 - max,
-        a.from - 1,
-        (b) => result.add(unite(a, b)),
-      );
-    }
+    partners(a, () => total++);
+    if (total > MAX_HITS) break;
+  }
+  const sparse = total > MAX_HITS;
+  const result = new Hits();
+  const usedLeft = new Set<Hit>();
+  const usedRight = new Set<Hit>();
+  for (const a of left) {
+    partners(a, (b) => {
+      if (sparse && usedLeft.has(a) && usedRight.has(b)) return;
+      usedLeft.add(a);
+      usedRight.add(b);
+      result.add(unite(a, b));
+    });
   }
   return result.list();
+}
+
+function near(left: Hit[], right: Hit[], max: number, ordered: boolean): Hit[] {
+  const byEnd = [...right].sort((a, b) => a.to - b.to);
+  return pairs(left, (a, use) => {
+    between(right, (b) => b.from, a.to + 1, a.to + 1 + max, use);
+    if (!ordered) between(byEnd, (b) => b.to, a.from - 1 - max, a.from - 1, use);
+  });
 }
 
 type Unit = "sentence" | "paragraph";
@@ -125,9 +134,7 @@ function inScope(a: Hit, others: readonly Hit[], unit: Unit, max: number, use: (
 }
 
 function scoped(left: Hit[], right: Hit[], unit: Unit, max: number): Hit[] {
-  const result = new Hits();
-  for (const a of left) inScope(a, right, unit, max, (b) => result.add(unite(a, b)));
-  return result.list();
+  return pairs(left, (a, use) => inScope(a, right, unit, max, use));
 }
 
 function without(left: Hit[], right: Hit[], scope: Scope): Hit[] {
@@ -148,44 +155,93 @@ function without(left: Hit[], right: Hit[], scope: Scope): Hit[] {
   });
 }
 
-/** All items within one common window. */
-function window(items: Hit[][], max: number, kind: "W" | "A" | "S" | "P"): Hit[] {
-  const widest = items.map((hits) =>
-    hits.reduce((size, hit) => Math.max(size, hit.words.length), 0),
-  );
-  let partial = items[0]!;
-  for (let i = 1; i < items.length; i++) {
-    // Words that later items can still fill in (only without a fixed order).
-    const slack = kind === "A" ? widest.slice(i + 1).reduce((sum, size) => sum + size, 0) : 0;
-    const next = items[i]!;
-    const result = new Hits();
-    for (const a of partial) {
-      const add = (b: Hit): void => {
-        if (!disjoint(a, b)) return;
-        const hit = unite(a, b);
-        if (kind === "S" && hit.sentenceTo - hit.sentenceFrom > max) return;
-        if (kind === "P" && hit.paragraphTo - hit.paragraphFrom > max) return;
-        if (
-          (kind === "W" || kind === "A") &&
-          hit.to - hit.from + 1 - hit.words.length > max + slack
-        ) {
-          return;
-        }
-        // Keep combinations apart that leave different words free.
-        result.add(hit, `${hit.from}:${hit.to}:${[...hit.words].sort((x, y) => x - y).join()}`);
-      };
-      if (kind === "S" || kind === "P") {
-        inScope(a, next, kind === "S" ? "sentence" : "paragraph", max, add);
-      } else if (kind === "W") {
-        between(next, (b) => b.from, a.to + 1, a.to + 1 + max, add);
-      } else {
-        const reach = max + slack + widest[i]!;
-        between(next, (b) => b.from, a.from - reach, a.to + 1 + max + slack, add);
-      }
+type Kind = "W" | "A" | "S" | "P";
+/** Backtracking limit of one window check. */
+const MAX_STEPS = 2000;
+
+/**
+ * Picks one hit per item without using a word twice. `forced` must be part of
+ * the choice. For `W` the items have to appear in their order.
+ */
+function choose(candidates: Hit[][], max: number, kind: Kind, forced?: [number, Hit]): Hit | null {
+  let steps = 0;
+  const pick = (index: number, chosen: Hit | null): Hit | null => {
+    if (index === candidates.length) {
+      const words = chosen!.to - chosen!.from + 1 - chosen!.words.length;
+      return (kind === "W" || kind === "A") && words > max ? null : chosen;
     }
-    partial = result.list();
+    for (const hit of forced?.[0] === index ? [forced[1]] : candidates[index]!) {
+      if (++steps > MAX_STEPS) return null;
+      if (chosen && !disjoint(chosen, hit)) continue;
+      if (kind === "W" && chosen && (hit.from <= chosen.to || hit.from - chosen.to - 1 > max)) {
+        continue;
+      }
+      // A forced hit of a later item must not be taken away.
+      if (forced && forced[0] > index && !disjoint(hit, forced[1])) continue;
+      const found = pick(index + 1, chosen ? unite(chosen, hit) : hit);
+      if (found) return found;
+    }
+    return null;
+  };
+  return pick(0, null);
+}
+
+/** All items within one common window, which slides over the hits. */
+function window(items: Hit[][], max: number, kind: Kind): Hit[] {
+  const width = items.reduce(
+    (sum, hits) => sum + hits.reduce((size, hit) => Math.max(size, hit.to - hit.from + 1), 0),
+    0,
+  );
+  const unit = kind === "S" ? "sentence" : kind === "P" ? "paragraph" : null;
+  const position = (hit: Hit): number => (unit ? first(hit, unit) : hit.from);
+  const starts = items
+    .flatMap((hits, item) => hits.map((hit) => ({ hit, item })))
+    .sort((a, b) => a.hit.from - b.hit.from);
+  const sorted = items.map((hits) => [...hits].sort((a, b) => position(a) - position(b)));
+  const end = sorted.map(() => 0);
+
+  const result = new Hits();
+  const covered = new Set<number>();
+  let previous = "";
+  for (const { hit: start, item } of starts) {
+    const limit = unit ? first(start, unit) + max : start.from + max + width - 1;
+    const fits = (hit: Hit): boolean => (unit ? last(hit, unit) : hit.to) <= limit;
+    for (const [i, hits] of sorted.entries()) {
+      while (end[i]! < hits.length && position(hits[end[i]!]!) <= limit) end[i]!++;
+    }
+    // A window that ends where the last successful one did offers nothing new.
+    const reach = end.join();
+    if (reach === previous) continue;
+
+    const candidates = sorted.map((hits, i) => {
+      if (i === item) return [start];
+      const from = lowerBound(hits, position(start), position);
+      return hits.slice(from, end[i]).filter((hit) => hit.from >= start.from && fits(hit));
+    });
+    // Other occurrences of the start item inside the window count as well.
+    const own = sorted[item]!;
+    candidates[item] = [
+      start,
+      ...own
+        .slice(lowerBound(own, position(start), position), end[item])
+        .filter((hit) => hit !== start && hit.from >= start.from && fits(hit)),
+    ];
+    const best = choose(candidates, max, kind, [item, start]);
+    if (!best) continue;
+    previous = reach;
+    result.add(best);
+    best.leaves.forEach((leaf) => covered.add(leaf));
+    candidates.forEach((hits, i) => {
+      for (const hit of hits) {
+        if (hit.leaves.every((leaf) => covered.has(leaf))) continue;
+        const found = choose(candidates, max, kind, [i, hit]);
+        if (!found) continue;
+        result.add(found);
+        found.leaves.forEach((leaf) => covered.add(leaf));
+      }
+    });
   }
-  return partial;
+  return result.list();
 }
 
 export function compileQuery(node: Node, options: Options): Evaluator {
