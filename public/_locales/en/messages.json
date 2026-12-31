@@ -1,0 +1,89 @@
+{
+  "extDescription": {
+    "message": "Semantic Highlighter Browser Extension"
+  },
+  "profiles": {
+    "message": "Profiles"
+  },
+  "addProfile": {
+    "message": "Add profile"
+  },
+  "deleteProfile": {
+    "message": "Delete"
+  },
+  "enabled": {
+    "message": "Enabled"
+  },
+  "color": {
+    "message": "Color"
+  },
+  "presets": {
+    "message": "Color presets"
+  },
+  "terms": {
+    "message": "Terms (one per line)"
+  },
+  "stemming": {
+    "message": "Stemming"
+  },
+  "caseSensitive": {
+    "message": "Match case"
+  },
+  "moveUp": {
+    "message": "Higher priority"
+  },
+  "moveDown": {
+    "message": "Lower priority"
+  },
+  "alertLabel": {
+    "message": "Badge"
+  },
+  "alertOff": {
+    "message": "off"
+  },
+  "alertHit": {
+    "message": "on hits"
+  },
+  "alertNoHit": {
+    "message": "without hits"
+  },
+  "hits": {
+    "message": "Hits: $VALUE$",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "hitsUnavailable": {
+    "message": "Hits: not available on this page"
+  },
+  "transfer": {
+    "message": "Import / Export"
+  },
+  "exportJson": {
+    "message": "Export as JSON"
+  },
+  "importJson": {
+    "message": "Import JSON file"
+  },
+  "importConfirm": {
+    "message": "Replace all profiles with the $VALUE$ profiles from this file?",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "importDone": {
+    "message": "Imported $VALUE$ profiles.",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "importFailed": {
+    "message": "This file is not a valid profile export. Your profiles are unchanged."
+  }
+}

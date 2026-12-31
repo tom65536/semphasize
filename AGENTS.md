@@ -133,7 +133,7 @@ Validate all messages with a small schema guard (hand-written or Zod); fail clos
 - Use `browser.*` namespaced APIs via `compat.ts`; use `webextension-polyfill` only if needed, never raw `chrome.*` in shared code.
 - MV3 differences to handle explicitly: service worker lifetime (no long-running state; rehydrate from storage), `offscreen` document for inference, `host_permissions` opt-in on Firefox install.
 - Firefox review requirements (AMO): no remote code execution. This means **the ONNX runtime and model weights must be bundled with the extension package**, not fetched from a CDN at runtime. If weights are too large to bundle, they must be part of the signed package; document any exception and get explicit user consent before fetching.
-- Manifest: `content_scripts` run at `document_idle`; permissions limited to `storage`, `activeTab` (plus `scripting` for programmatic injection); `sidePanel` (Chrome) / `sidebar_action` (Firefox) for the snippets sidebar; `host_permissions` for SERP hosts limited to query-parameter reading, declared as optional where possible; optional `offscreen` for Chrome build only via separate manifest logic in the build.
+- Manifest: `content_scripts` run at `document_idle`; permissions limited to `storage`, `activeTab` (plus `scripting` for programmatic injection); the highlighting content script matches `<all_urls>` (approved 2026-12-30), used only to read and highlight page text locally; `sidePanel` (Chrome) / `sidebar_action` (Firefox) for the snippets sidebar; `host_permissions` for SERP hosts limited to query-parameter reading, declared as optional where possible; optional `offscreen` for Chrome build only via separate manifest logic in the build.
 
 ## 6. Coding Standards
 

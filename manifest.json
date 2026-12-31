@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Semphasize",
-  "description": "Semantic Highlighter Browser Extension",
+  "description": "__MSG_extDescription__",
   "version": "0.1.0",
   "permissions": ["storage", "activeTab"],
   "action": {
@@ -10,5 +10,18 @@
   "background": {
     "service_worker": "src/background/main.ts",
     "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["src/content/main.ts"],
+      "css": ["src/content/content.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "default_locale": "en",
+  "options_ui": {
+    "page": "src/options/index.html",
+    "open_in_tab": true
   }
 }

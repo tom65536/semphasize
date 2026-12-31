@@ -158,3 +158,8 @@ vite.config.ts.timestamp-*
 
 # Vite build output
 dist/
+
+test-results/
+playwright-report/
+dist-firefox/
+artifacts/

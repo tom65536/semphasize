@@ -1,0 +1,9 @@
+mark[data-sh-id] {
+  background: transparent !important;
+  color: inherit !important;
+  font: inherit !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  text-decoration: underline solid var(--sh-color) 2px !important;
+  text-underline-offset: 2px !important;
+}
