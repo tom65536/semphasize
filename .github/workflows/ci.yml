@@ -31,8 +31,6 @@ jobs:
       - name: Check formatting
         run: npm run format:check
 
-      - run: node test/model-hashes.mjs # temporary
-
       - name: Lint
         run: npm run lint
 
@@ -50,6 +48,9 @@ jobs:
 
       - name: End-to-end tests
         run: npm run test:e2e
+
+      - name: Check the real model
+        run: npx vitest run --config vitest.smoke.config.ts --disableConsoleIntercept
 
       - name: Upload extension build
         uses: actions/upload-artifact@v4

@@ -5,7 +5,9 @@ import manifest from "./manifest.json";
 /** Firefox has no extension service workers and needs an add-on id. */
 const firefoxManifest = {
   ...manifest,
-  background: { scripts: [manifest.background.service_worker], type: "module" },
+  // Firefox has no offscreen documents; its background page runs the model.
+  permissions: manifest.permissions.filter((permission) => permission !== "offscreen"),
+  background: { scripts: ["src/background/firefox.ts"], type: "module" },
   browser_specific_settings: {
     gecko: {
       id: "semphasize@tom65536.github.io",
@@ -17,13 +19,16 @@ const firefoxManifest = {
 
 export default defineConfig(({ mode }) => {
   const firefox = mode === "firefox";
+  const e2e = mode === "e2e";
   return {
     plugins: [
       firefox ? crx({ manifest: firefoxManifest as never, browser: "firefox" }) : crx({ manifest }),
     ],
     build: {
       target: "es2022",
-      outDir: firefox ? "dist-firefox" : "dist",
+      outDir: firefox ? "dist-firefox" : e2e ? "dist-e2e" : "dist",
+      // The offscreen page is opened by code, so the manifest does not name it.
+      rollupOptions: firefox ? {} : { input: { offscreen: "src/offscreen/index.html" } },
     },
   };
 });

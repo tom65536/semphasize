@@ -1,11 +1,14 @@
 import { browser } from "../lib/compat";
 import { collectSegments, Highlighter, MARK_SELECTOR } from "../lib/highlighter";
+import type { Span } from "../lib/layers";
 import { createMatcher, detectLanguage, type Matcher } from "../lib/matcher";
 import { isContentRequest, type Stats } from "../lib/messages";
 import type { Profile } from "../lib/profiles";
+import { extractKeywords, findKeywords } from "../lib/rake";
 import { countAlerts } from "../lib/stats";
-import { loadData, STORAGE_KEY } from "../lib/storage";
+import { DEFAULT_KEYWORDS, loadData, STORAGE_KEY, type KeywordSettings } from "../lib/storage";
 import { ScrollMarkers } from "./markers";
+import { SemanticSearch } from "./semantic";
 
 const DEBOUNCE_MS = 500;
 const SLICE_MS = 4;
@@ -14,6 +17,11 @@ const highlighter = new Highlighter();
 const markers = new ScrollMarkers(document);
 let profiles: Profile[] = [];
 let matcher: Matcher = createMatcher([], "en");
+let keywords: KeywordSettings = DEFAULT_KEYWORDS;
+const semantic = new SemanticSearch(
+  (message) => browser.runtime.sendMessage(message),
+  () => schedule(),
+);
 let generation = 0;
 let queue = Promise.resolve();
 /** A scan that has not started yet covers all changes made until then. */
@@ -62,14 +70,45 @@ async function scan(run: number): Promise<void> {
     matcher.prepare(segment.text);
     if (!(await pause())) return;
   }
-  const { matches, counts } = matcher.search(segments.map((segment) => segment.text));
+  const texts = segments.map((segment) => segment.text);
+  const { matches, counts } = matcher.search(texts);
+  const found = semantic.search(texts);
+  const extracted = keywords.enabled ? extractKeywords(texts, language()) : [];
   for (const [index, segment] of segments.entries()) {
     if (!(await pause())) return;
-    write(() => highlighter.sync(segment, matches[index]!, styles));
+    const spans: Span[] = [
+      ...matches[index]!.map((match) => ({ ...match, layer: "literal" as const })),
+      ...found.spans[index]!,
+      ...findKeywords(segment.text, extracted).map((hit) => ({
+        ...hit,
+        layer: "keyword" as const,
+        priority: 0,
+      })),
+    ];
+    write(() => highlighter.sync(segment, spans, styles));
   }
   scanMs = performance.now() - started;
   markers.update();
-  report(counts);
+  report(mergeCounts(counts, found));
+  // Only now, so that literal hits never wait for the model.
+  semantic.request();
+}
+
+const language = () => detectLanguage(document.documentElement.lang);
+
+/** Semantic counts stay missing as long as parts of the page are unknown. */
+function mergeCounts(
+  counts: Record<string, number>,
+  found: ReturnType<SemanticSearch["search"]>,
+): Record<string, number> {
+  const result = { ...counts };
+  for (const profile of profiles) {
+    if (profile.mode !== "semantic") continue;
+    const count = found.counts[profile.id] ?? 0;
+    if (count > 0 || found.complete) result[profile.id] = count;
+    else delete result[profile.id];
+  }
+  return result;
 }
 
 function schedule(): void {
@@ -85,7 +124,7 @@ function schedule(): void {
 
 function stats(): Stats {
   const texts = collectSegments(document.body, true).map((segment) => segment.text);
-  return { counts: matcher.search(texts).counts, scanMs };
+  return { counts: mergeCounts(matcher.search(texts).counts, semantic.search(texts)), scanMs };
 }
 
 /** Sends the number of fulfilled alerts to the toolbar icon. */
@@ -101,7 +140,10 @@ async function reload(): Promise<void> {
   const data = await loadData(browser.storage.local);
   if (run !== generation) return;
   profiles = data.profiles;
-  matcher = createMatcher(profiles, detectLanguage(document.documentElement.lang));
+  keywords = data.keywords;
+  highlighter.keywordStyle = keywords;
+  matcher = createMatcher(profiles, language());
+  semantic.configure(profiles);
   write(() => highlighter.clear(document));
   schedule();
 }
@@ -114,6 +156,10 @@ browser.storage.onChanged.addListener((changes, area) => {
   // Typing in the popup saves on every key stroke.
   clearTimeout(reloadTimer);
   reloadTimer = setTimeout(() => void reload(), 150);
+});
+// Nothing is computed for hidden tabs; continue when the tab is visible again.
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) schedule();
 });
 // Marks that survived an extension reload would otherwise stay forever.
 document

@@ -1,13 +1,23 @@
+/** Chrome: a service worker cannot run the model, an offscreen document does. */
 import { browser } from "../lib/compat";
-import { isBadgeRequest } from "../lib/messages";
-import { seedIfEmpty } from "../lib/storage";
+import { start } from "./common";
 
-browser.runtime.onInstalled.addListener(() => {
-  void seedIfEmpty(browser.storage.local);
-});
+const PAGE = "src/offscreen/index.html";
+let creating: Promise<void> | undefined;
 
-browser.runtime.onMessage.addListener((message: unknown, sender) => {
-  if (!isBadgeRequest(message) || sender.tab?.id === undefined) return undefined;
-  const text = message.alerts > 0 ? String(message.alerts) : "";
-  return browser.action.setBadgeText({ tabId: sender.tab.id, text });
+async function ensureDocument(): Promise<void> {
+  if (await chrome.offscreen.hasDocument()) return;
+  creating ??= chrome.offscreen
+    .createDocument({
+      url: PAGE,
+      reasons: [chrome.offscreen.Reason.WORKERS],
+      justification: "Runs the on-device language model (WebAssembly).",
+    })
+    .finally(() => (creating = undefined));
+  await creating;
+}
+
+start(async (request) => {
+  await ensureDocument();
+  return browser.runtime.sendMessage({ ...request, target: "offscreen" });
 });

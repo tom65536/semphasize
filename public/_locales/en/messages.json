@@ -144,5 +144,70 @@
         "content": "$1"
       }
     }
+  },
+  "settings": {
+    "message": "Settings"
+  },
+  "mode": {
+    "message": "Highlighting"
+  },
+  "modeLiteral": {
+    "message": "search terms"
+  },
+  "modeSemantic": {
+    "message": "by meaning"
+  },
+  "phrases": {
+    "message": "Phrases (one per line)"
+  },
+  "threshold": {
+    "message": "Similarity"
+  },
+  "presetStrict": {
+    "message": "strict"
+  },
+  "presetBalanced": {
+    "message": "balanced"
+  },
+  "presetBroad": {
+    "message": "broad"
+  },
+  "model": {
+    "message": "Language model"
+  },
+  "modelDownloading": {
+    "message": "Downloading model (about 135 MB): $VALUE$ %",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "modelReady": {
+    "message": "Model ready. Page content stays on this device."
+  },
+  "modelIdle": {
+    "message": "Model not loaded."
+  },
+  "modelError": {
+    "message": "The model could not be loaded."
+  },
+  "retry": {
+    "message": "Try again"
+  },
+  "clearModel": {
+    "message": "Delete model and cache"
+  },
+  "keywords": {
+    "message": "Keywords"
+  },
+  "keywordsEnabled": {
+    "message": "Highlight keywords of the page"
+  },
+  "keywordsBold": {
+    "message": "Bold"
+  },
+  "keywordsCaps": {
+    "message": "All caps"
   }
 }

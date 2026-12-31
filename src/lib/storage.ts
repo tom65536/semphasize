@@ -2,7 +2,7 @@ import { createProfile, isRecord, parseProfile, sortByPriority, type Profile } f
 import { termToQuery } from "./query/migrate";
 
 export const STORAGE_KEY = "semphasize";
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 /** The part of `browser.storage.local` that is used here. */
 export interface StorageArea {
@@ -10,9 +10,19 @@ export interface StorageArea {
   set(items: Record<string, unknown>): Promise<void>;
 }
 
+/** Keyword extraction is a setting of its own, not part of a profile. */
+export interface KeywordSettings {
+  enabled: boolean;
+  bold: boolean;
+  caps: boolean;
+}
+
+export const DEFAULT_KEYWORDS: KeywordSettings = { enabled: false, bold: true, caps: false };
+
 export interface StoredData {
   schemaVersion: number;
   profiles: Profile[];
+  keywords: KeywordSettings;
 }
 
 /** `migrations[n]` turns data of version n into version n + 1. */
@@ -46,7 +56,17 @@ const migrations: Record<number, (data: Record<string, unknown>) => Record<strin
         )
       : data.profiles,
   }),
+  // Version 4 added the keyword settings.
+  3: (data) => ({ ...data, schemaVersion: 4, keywords: { ...DEFAULT_KEYWORDS } }),
 };
+
+function parseKeywords(raw: unknown): KeywordSettings {
+  const flag = (key: keyof KeywordSettings): boolean => {
+    const value = isRecord(raw) ? raw[key] : undefined;
+    return typeof value === "boolean" ? value : DEFAULT_KEYWORDS[key];
+  };
+  return { enabled: flag("enabled"), bold: flag("bold"), caps: flag("caps") };
+}
 
 /** Applies all migrations; the result may still be invalid. */
 export function upgrade(data: Record<string, unknown>): Record<string, unknown> {
@@ -65,6 +85,7 @@ export function defaultData(): StoredData {
   return {
     schemaVersion: SCHEMA_VERSION,
     profiles: [createProfile("seed", { terms: ["Semphasize"] })],
+    keywords: { ...DEFAULT_KEYWORDS },
   };
 }
 
@@ -77,7 +98,11 @@ export function migrate(raw: unknown): StoredData {
   const profiles = data.profiles.map(parseProfile).filter((profile) => profile !== null);
   // Keep an intentionally empty list, but fall back if every entry is broken.
   if (profiles.length === 0 && data.profiles.length > 0) return defaultData();
-  return { schemaVersion: SCHEMA_VERSION, profiles: sortByPriority(profiles) };
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    profiles: sortByPriority(profiles),
+    keywords: parseKeywords(data.keywords),
+  };
 }
 
 export async function loadData(area: StorageArea): Promise<StoredData> {
@@ -89,9 +114,17 @@ export async function loadData(area: StorageArea): Promise<StoredData> {
   }
 }
 
-export async function saveProfiles(area: StorageArea, profiles: readonly Profile[]): Promise<void> {
-  const data: StoredData = { schemaVersion: SCHEMA_VERSION, profiles: sortByPriority(profiles) };
+async function save(area: StorageArea, change: Partial<StoredData>): Promise<void> {
+  const data: StoredData = { ...(await loadData(area)), ...change };
   await area.set({ [STORAGE_KEY]: data });
+}
+
+export async function saveProfiles(area: StorageArea, profiles: readonly Profile[]): Promise<void> {
+  await save(area, { profiles: sortByPriority(profiles) });
+}
+
+export async function saveKeywords(area: StorageArea, keywords: KeywordSettings): Promise<void> {
+  await save(area, { keywords });
 }
 
 /** Writes the seed profile on first install, never overwrites existing data. */

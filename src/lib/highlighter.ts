@@ -1,4 +1,5 @@
-import { resolveOverlaps, type Match } from "./matcher";
+import { readableBackground } from "./color";
+import { pieceKey, toPieces, type Piece, type Span } from "./layers";
 
 export const MARK_SELECTOR = "mark[data-sh-id]";
 const UI_SELECTOR = "[data-sh-ui]";
@@ -35,6 +36,11 @@ export interface Segment {
 export interface ProfileStyle {
   id: string;
   color: string;
+}
+
+export interface KeywordStyle {
+  bold: boolean;
+  caps: boolean;
 }
 
 function blockOf(node: Node): Element | null {
@@ -96,7 +102,7 @@ interface Replacement {
 interface Range {
   start: number;
   end: number;
-  profileId: string;
+  key: string;
 }
 
 /** The ranges that are currently marked in a paragraph. */
@@ -104,45 +110,42 @@ function marked(segment: Segment): Range[] {
   const result: Range[] = [];
   let offset = 0;
   for (const node of segment.nodes) {
-    const profileId = node.parentElement?.matches(MARK_SELECTOR)
-      ? node.parentElement.dataset.shProfile
+    const key = node.parentElement?.matches(MARK_SELECTOR)
+      ? node.parentElement.dataset.shKey
       : undefined;
-    if (profileId !== undefined) {
-      result.push({ start: offset, end: offset + node.data.length, profileId });
-    }
+    if (key !== undefined) result.push({ start: offset, end: offset + node.data.length, key });
     offset += node.data.length;
   }
   return result;
 }
 
-/** Comparable form: touching ranges of one profile count as one. */
+/** Comparable form: touching ranges with the same look count as one. */
 function signature(ranges: readonly Range[]): string {
   const merged: Range[] = [];
-  for (const { start, end, profileId } of ranges) {
+  for (const { start, end, key } of ranges) {
     const previous = merged[merged.length - 1];
-    if (previous && previous.end === start && previous.profileId === profileId) previous.end = end;
-    else merged.push({ start, end, profileId });
+    if (previous && previous.end === start && previous.key === key) previous.end = end;
+    else merged.push({ start, end, key });
   }
-  return merged.map((range) => `${range.start}:${range.end}:${range.profileId}`).join(" ");
+  return merged.map((range) => `${range.start}:${range.end}:${range.key}`).join(" ");
 }
 
 export class Highlighter {
   private replacements: Replacement[] = [];
   private nextId = 0;
 
+  constructor(public keywordStyle: KeywordStyle = { bold: true, caps: false }) {}
+
   /**
    * Brings the marks of a paragraph up to date. Paragraphs that are already
    * marked correctly stay untouched.
    */
-  sync(
-    segment: Segment,
-    matches: readonly Match[],
-    styles: ReadonlyMap<string, ProfileStyle>,
-  ): void {
+  sync(segment: Segment, spans: readonly Span[], styles: ReadonlyMap<string, ProfileStyle>): void {
     // The page may have changed the text while the scan was yielding.
     if (segment.nodes.map((node) => node.data).join("") !== segment.text) return;
-    if (signature(marked(segment)) === signature(resolveOverlaps(matches))) return;
-    this.apply({ nodes: this.unmark(segment), text: segment.text }, matches, styles);
+    const wanted = toPieces(spans).map((piece) => ({ ...piece, key: pieceKey(piece) }));
+    if (signature(marked(segment)) === signature(wanted)) return;
+    this.apply({ nodes: this.unmark(segment), text: segment.text }, spans, styles);
   }
 
   /** Removes the marks of one paragraph and returns its text nodes. */
@@ -177,13 +180,13 @@ export class Highlighter {
     return result;
   }
 
-  apply(
+  private apply(
     segment: Segment,
-    matches: readonly Match[],
+    spans: readonly Span[],
     styles: ReadonlyMap<string, ProfileStyle>,
   ): void {
-    const resolved = resolveOverlaps(matches);
-    if (resolved.length === 0) return;
+    const pieces = toPieces(spans);
+    if (pieces.length === 0) return;
     let offset = 0;
     for (const node of segment.nodes) {
       const start = offset;
@@ -191,22 +194,21 @@ export class Highlighter {
       offset = end;
       // The page may have removed or changed the node while the scan was yielding.
       if (!node.parentNode || segment.text.slice(start, end) !== node.data) continue;
-      const inside = resolved.filter((match) => match.start < end && match.end > start);
+      const inside = pieces.filter((piece) => piece.start < end && piece.end > start);
       if (inside.length === 0) continue;
 
       const doc = node.ownerDocument;
+      // Read before the text is wrapped: the background depends on the text color.
+      const textColor = inside.some((piece) => piece.semantic)
+        ? (doc.defaultView?.getComputedStyle(node.parentElement!).color ?? "")
+        : "";
       const parts: Node[] = [];
       let done = 0;
-      for (const match of inside) {
-        const from = Math.max(match.start - start, 0);
-        const to = Math.min(match.end - start, node.data.length);
+      for (const piece of inside) {
+        const from = Math.max(piece.start - start, 0);
+        const to = Math.min(piece.end - start, node.data.length);
         if (from > done) parts.push(doc.createTextNode(node.data.slice(done, from)));
-        const mark = doc.createElement("mark");
-        mark.dataset.shId = String(this.nextId++);
-        mark.dataset.shTerm = match.term;
-        mark.dataset.shProfile = match.profileId;
-        mark.dataset.shKind = "literal";
-        mark.style.setProperty("--sh-color", styles.get(match.profileId)?.color ?? "#e8590c");
+        const mark = this.createMark(doc, piece, styles, textColor);
         mark.append(doc.createTextNode(node.data.slice(from, to)));
         parts.push(mark);
         done = to;
@@ -216,6 +218,37 @@ export class Highlighter {
       node.replaceWith(...parts);
       this.replacements.push({ original: node, nodes: parts });
     }
+  }
+
+  private createMark(
+    doc: Document,
+    piece: Piece,
+    styles: ReadonlyMap<string, ProfileStyle>,
+    textColor: string,
+  ): HTMLElement {
+    const { literal, semantic, keyword } = piece;
+    const color = (span: Span): string => styles.get(span.profileId!)?.color ?? "#e8590c";
+    const mark = doc.createElement("mark");
+    mark.dataset.shId = String(this.nextId++);
+    mark.dataset.shKey = pieceKey(piece);
+    mark.dataset.shKind = [literal && "literal", semantic && "semantic", keyword && "keyword"]
+      .filter(Boolean)
+      .join(" ");
+    const main = literal ?? semantic;
+    if (main) {
+      mark.dataset.shTerm = main.term ?? "";
+      mark.style.setProperty("--sh-color", color(main));
+    }
+    if (literal) mark.dataset.shProfile = literal.profileId;
+    if (semantic) {
+      mark.dataset.shSemanticProfile = semantic.profileId;
+      mark.style.setProperty("--sh-bg", readableBackground(color(semantic), textColor));
+    }
+    if (keyword) {
+      if (this.keywordStyle.bold) mark.dataset.shBold = "";
+      if (this.keywordStyle.caps) mark.dataset.shCaps = "";
+    }
+    return mark;
   }
 
   /** Forgets text that the page has removed, so that it can be garbage collected. */

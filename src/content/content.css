@@ -4,6 +4,24 @@ mark[data-sh-id] {
   font: inherit !important;
   padding: 0 !important;
   margin: 0 !important;
+  text-decoration: none !important;
+}
+
+/* Literal hits are underlined, semantic hits have a background, nothing else. */
+mark[data-sh-id][data-sh-kind~="literal"] {
   text-decoration: underline solid var(--sh-color) 2px !important;
   text-underline-offset: 2px !important;
+}
+
+mark[data-sh-id][data-sh-kind~="semantic"] {
+  background: var(--sh-bg) !important;
+}
+
+/* Keywords: bold and/or all caps. */
+mark[data-sh-id][data-sh-bold] {
+  font-weight: bold !important;
+}
+
+mark[data-sh-id][data-sh-caps] {
+  text-transform: uppercase !important;
 }

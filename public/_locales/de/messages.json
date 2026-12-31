@@ -144,5 +144,70 @@
         "content": "$1"
       }
     }
+  },
+  "settings": {
+    "message": "Einstellungen"
+  },
+  "mode": {
+    "message": "Markierung"
+  },
+  "modeLiteral": {
+    "message": "Suchbegriffe"
+  },
+  "modeSemantic": {
+    "message": "nach Bedeutung"
+  },
+  "phrases": {
+    "message": "Formulierungen (eine pro Zeile)"
+  },
+  "threshold": {
+    "message": "Ähnlichkeit"
+  },
+  "presetStrict": {
+    "message": "streng"
+  },
+  "presetBalanced": {
+    "message": "ausgewogen"
+  },
+  "presetBroad": {
+    "message": "weit"
+  },
+  "model": {
+    "message": "Sprachmodell"
+  },
+  "modelDownloading": {
+    "message": "Modell wird heruntergeladen (ca. 135 MB): $VALUE$ %",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "modelReady": {
+    "message": "Modell bereit. Seiteninhalte bleiben auf diesem Gerät."
+  },
+  "modelIdle": {
+    "message": "Modell nicht geladen."
+  },
+  "modelError": {
+    "message": "Das Modell konnte nicht geladen werden."
+  },
+  "retry": {
+    "message": "Erneut versuchen"
+  },
+  "clearModel": {
+    "message": "Modell und Cache löschen"
+  },
+  "keywords": {
+    "message": "Schlüsselwörter"
+  },
+  "keywordsEnabled": {
+    "message": "Schlüsselwörter der Seite hervorheben"
+  },
+  "keywordsBold": {
+    "message": "Fett"
+  },
+  "keywordsCaps": {
+    "message": "Großbuchstaben"
   }
 }

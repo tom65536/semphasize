@@ -1,6 +1,7 @@
 import { browser } from "../lib/compat";
 import { t } from "../lib/i18n";
 import type { Stats } from "../lib/messages";
+import { watchModel } from "../lib/model-status";
 import {
   COLOR_PRESETS,
   createProfile,
@@ -9,6 +10,7 @@ import {
   sortByPriority,
   type Profile,
   type ProfileAlert,
+  type ProfileMode,
 } from "../lib/profiles";
 import { regexHints } from "../lib/query/migrate";
 import { parseQuery, QueryError } from "../lib/query/parser";
@@ -18,6 +20,15 @@ const app = document.querySelector<HTMLElement>("#app")!;
 let profiles: Profile[] = [];
 let saving = Promise.resolve();
 let statsTimer: ReturnType<typeof setTimeout> | undefined;
+let stopWatching: (() => void) | undefined;
+const modelStatus = element("p", { id: "model", role: "status" });
+
+/** Thresholds of the cosine similarity: a higher value marks less. */
+const PRESETS = [
+  ["presetStrict", 0.65],
+  ["presetBalanced", 0.55],
+  ["presetBroad", 0.45],
+] as const;
 
 function element<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -35,6 +46,7 @@ function save(): void {
     .then(() => saveProfiles(browser.storage.local, snapshot))
     .catch((error: unknown) => console.error(error));
   clearTimeout(statsTimer);
+  showModel();
   // Give the page time to reload its highlights.
   statsTimer = setTimeout(() => void showStats(), 500);
 }
@@ -81,6 +93,61 @@ function showProblems(list: HTMLElement, text: string): void {
   list.replaceChildren(...items);
 }
 
+/** A semantic profile starts the download of the model. */
+function showModel(): void {
+  const needed = profiles.some(
+    (profile) => profile.enabled && profile.mode === "semantic" && profile.terms.length > 0,
+  );
+  if (needed === !!stopWatching) return;
+  stopWatching?.();
+  stopWatching = needed ? watchModel(modelStatus, true) : undefined;
+  modelStatus.hidden = !needed;
+}
+
+function modeSelect(profile: Profile): Node {
+  const select = element(
+    "select",
+    { className: "mode" },
+    element("option", { value: "literal" }, t("modeLiteral")),
+    element("option", { value: "semantic" }, t("modeSemantic")),
+  );
+  select.value = profile.mode;
+  select.addEventListener("change", () =>
+    restructure(
+      profiles.map((other) =>
+        other.id === profile.id ? { ...other, mode: select.value as ProfileMode } : other,
+      ),
+    ),
+  );
+  return element("label", {}, `${t("mode")} `, select);
+}
+
+/** Query options for literal profiles, the threshold for semantic ones. */
+function options(profile: Profile): Node {
+  const { id } = profile;
+  if (profile.mode === "literal") {
+    return element(
+      "div",
+      { className: "row" },
+      checkbox(t("stemming"), profile.stemming, (stemming) => update(id, { stemming })),
+      checkbox(t("caseSensitive"), profile.caseSensitive, (caseSensitive) =>
+        update(id, { caseSensitive }),
+      ),
+    );
+  }
+  const select = element(
+    "select",
+    { className: "threshold" },
+    ...PRESETS.map(([label, value]) => element("option", { value: String(value) }, t(label))),
+  );
+  const nearest = [...PRESETS].sort(
+    (a, b) => Math.abs(a[1] - profile.threshold) - Math.abs(b[1] - profile.threshold),
+  )[0]!;
+  select.value = String(nearest[1]);
+  select.addEventListener("change", () => update(id, { threshold: Number(select.value) }));
+  return element("div", { className: "row" }, element("label", {}, `${t("threshold")} `, select));
+}
+
 function item(profile: Profile, index: number): Node {
   const { id } = profile;
   const color = element("input", { type: "color", value: profile.color, title: t("color") });
@@ -96,17 +163,19 @@ function item(profile: Profile, index: number): Node {
     return swatch;
   });
 
+  const literal = profile.mode === "literal";
   const problems = element("ul", { className: "problems", role: "status" });
-  showProblems(problems, profile.terms.join("\n"));
+  if (literal) showProblems(problems, profile.terms.join("\n"));
+  const label = t(literal ? "terms" : "phrases");
 
   const terms = element("textarea", {
     rows: 3,
     value: profile.terms.join("\n"),
-    placeholder: t("terms"),
-    ariaLabel: t("terms"),
+    placeholder: label,
+    ariaLabel: label,
   });
   terms.addEventListener("input", () => {
-    showProblems(problems, terms.value);
+    if (literal) showProblems(problems, terms.value);
     update(id, { terms: normalizeTerms(terms.value.split("\n")) });
   });
 
@@ -133,16 +202,10 @@ function item(profile: Profile, index: number): Node {
       color,
       ...presets,
     ),
+    element("div", { className: "row" }, modeSelect(profile)),
     terms,
     problems,
-    element(
-      "div",
-      { className: "row" },
-      checkbox(t("stemming"), profile.stemming, (stemming) => update(id, { stemming })),
-      checkbox(t("caseSensitive"), profile.caseSensitive, (caseSensitive) =>
-        update(id, { caseSensitive }),
-      ),
-    ),
+    options(profile),
     element("div", { className: "row" }, element("label", {}, `${t("alertLabel")} `, alert), hits),
     element(
       "div",
@@ -175,14 +238,16 @@ function add(): void {
 function render(): void {
   app.replaceChildren(
     element("h1", {}, t("profiles")),
+    modelStatus,
     element("ol", {}, ...profiles.map(item)),
     element(
       "footer",
       {},
       button(t("addProfile"), t("addProfile"), add),
-      button(t("transfer"), t("transfer"), () => void browser.runtime.openOptionsPage()),
+      button(t("settings"), t("settings"), () => void browser.runtime.openOptionsPage()),
     ),
   );
+  showModel();
   void showStats();
 }
 
@@ -204,6 +269,7 @@ async function showStats(): Promise<void> {
 }
 
 document.documentElement.lang = browser.i18n.getUILanguage();
+modelStatus.hidden = true;
 void loadData(browser.storage.local).then((data) => {
   profiles = data.profiles;
   render();

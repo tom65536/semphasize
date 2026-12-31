@@ -86,3 +86,22 @@ export function extractKeywords(
     .sort((a, b) => b.score - a.score || count.get(b.text)! - count.get(a.text)!)
     .slice(0, limit);
 }
+
+/** Positions of the keywords in a paragraph, whole words only. */
+export function findKeywords(
+  text: string,
+  keywords: readonly Keyword[],
+): { start: number; end: number; term: string }[] {
+  return keywords.flatMap(({ text: term }) => {
+    // Keywords consist of letters, digits and hyphens: nothing to escape.
+    const pattern = new RegExp(
+      `(?<![\\p{L}\\p{M}\\p{N}-])${term.replaceAll(" ", "\\s+")}(?![\\p{L}\\p{M}\\p{N}-])`,
+      "giu",
+    );
+    return Array.from(text.matchAll(pattern), (match) => ({
+      start: match.index,
+      end: match.index + match[0].length,
+      term,
+    }));
+  });
+}
