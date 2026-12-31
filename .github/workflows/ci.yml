@@ -31,6 +31,8 @@ jobs:
       - name: Check formatting
         run: npm run format:check
 
+      - run: node test/model-hashes.mjs # temporary
+
       - name: Lint
         run: npm run lint
 
