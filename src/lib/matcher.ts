@@ -1,3 +1,4 @@
+import { isErased, type Range } from "./erase";
 import type { Profile } from "./profiles";
 import { compileQuery, countDistinct, type Evaluator } from "./query/evaluate";
 import { parseQuery } from "./query/parser";
@@ -20,12 +21,15 @@ export interface SearchResult {
   matches: Match[][];
   /** Hits per profile id. */
   counts: Record<string, number>;
+  /** Ranges of each paragraph in which hits of other profiles do not count. */
+  erased: Range[][];
 }
 
 export interface Matcher {
   /** Splits one paragraph into tokens; the result is kept for the next search. */
   prepare(text: string): void;
-  search(paragraphs: readonly string[]): SearchResult;
+  /** `erased` adds ranges of semantic erasers to those of the literal ones. */
+  search(paragraphs: readonly string[], erased?: readonly (readonly Range[])[]): SearchResult;
 }
 
 export function detectLanguage(lang: string): Language {
@@ -64,23 +68,38 @@ export function createMatcher(profiles: readonly Profile[], language: Language):
 
   return {
     prepare: (text) => void prepare(text),
-    search(texts) {
+    search(texts, outside = []) {
       const paragraphs = texts.map(prepare);
       // Forget text that the page no longer contains.
       cache = new Map(texts.map((text, i) => [text, paragraphs[i]!]));
       const tokens = combine(paragraphs);
       const matches: Match[][] = texts.map(() => []);
+      const erased: Range[][] = texts.map((_, i) => [...(outside[i] ?? [])]);
       const counts: Record<string, number> = {};
       for (const profile of profiles) counts[profile.id] = 0;
 
-      for (const { profile, queries } of compiled) {
+      // Erasers come first: what they hit is gone for all others.
+      const ordered = [...compiled].sort(
+        (a, b) => Number(b.profile.eraser) - Number(a.profile.eraser),
+      );
+      for (const { profile, queries } of ordered) {
         const all = queries.flatMap(({ term, evaluate }) => {
-          const hits = evaluate(tokens);
+          let hits = evaluate(tokens);
+          if (!profile.eraser) {
+            hits = hits.filter((hit) =>
+              hit.leaves.every((i) => !isErased(tokens[i]!, erased[tokens[i]!.paragraph])),
+            );
+          }
           for (const index of new Set(hits.flatMap((hit) => hit.leaves))) {
             const token = tokens[index]!;
+            const { start, end } = token;
+            if (profile.eraser) {
+              erased[token.paragraph]!.push({ start, end });
+              continue;
+            }
             matches[token.paragraph]!.push({
-              start: token.start,
-              end: token.end,
+              start,
+              end,
               term,
               profileId: profile.id,
               priority: profile.priority,
@@ -90,7 +109,7 @@ export function createMatcher(profiles: readonly Profile[], language: Language):
         });
         counts[profile.id] = countDistinct(all);
       }
-      return { matches, counts };
+      return { matches, counts, erased };
     },
   };
 }

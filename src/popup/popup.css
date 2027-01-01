@@ -70,3 +70,13 @@ footer {
 [hidden] {
   display: none !important;
 }
+
+.preset.eraser {
+  background: #fff;
+  color: #000;
+  line-height: 1;
+}
+
+.preset.eraser[aria-pressed="true"] {
+  outline: 3px solid currentColor;
+}

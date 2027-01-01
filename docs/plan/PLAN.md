@@ -266,15 +266,15 @@ Milestone: `phase-2b-eraser`. Setzt Phase 2 voraus.
 **Ziel:** Ein Profil mit dem „Radierer" als Farbe nimmt Treffer anderer Profile weg.
 
 ## 2b.1 Radierer-Profil
-- [ ] „Radierer" als zusätzliche Wahl bei der Profilfarbe; Schema-Migration, Export und Import
-- [ ] Funktioniert mit Suchbegriffen und nach Bedeutung
-- [ ] Überlappt ein Treffer eines anderen Profils einen Radierer-Treffer (auch nur teilweise), entfällt genau dieser Treffer, unabhängig von der Priorität
-- [ ] Entfallene Treffer werden nicht markiert, nicht gezählt (auch nicht für Badge-Hinweise und Scroll-Marker) und tragen zu keinem Ranking bei
-- [ ] Der Radierer selbst markiert nichts. Annahmen: seine Trefferzahl steht im Popup; Schlüsselwörter bleiben unberührt; manuelle Markierungen (4.1) haben Vorrang vor dem Radierer
+- [x] „Radierer" als zusätzliche Wahl bei der Profilfarbe; Schema-Migration, Export und Import
+- [x] Funktioniert mit Suchbegriffen und nach Bedeutung
+- [x] Überlappt ein Treffer eines anderen Profils einen Radierer-Treffer (auch nur teilweise), entfällt genau dieser Treffer, unabhängig von der Priorität
+- [x] Entfallene Treffer werden nicht markiert, nicht gezählt (auch nicht für Badge-Hinweise und Scroll-Marker) und tragen zu keinem Ranking bei
+- [x] Der Radierer selbst markiert nichts. Annahmen: seine Trefferzahl steht im Popup; Schlüsselwörter bleiben unberührt; manuelle Markierungen (4.1) haben Vorrang vor dem Radierer
 
 **Akzeptanzkriterien:**
-- [ ] Unit-Tests: teilweise und vollständige Überlappung, Zählung und Hinweise ohne die entfallenen Treffer
-- [ ] E2E: Radierer an und aus entfernt und zeigt die Markierung samt Trefferzahl
+- [x] Unit-Tests: teilweise und vollständige Überlappung, Zählung und Hinweise ohne die entfallenen Treffer
+- [x] E2E: Radierer an und aus entfernt und zeigt die Markierung samt Trefferzahl
 
 ---
 

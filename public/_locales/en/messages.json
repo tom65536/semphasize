@@ -224,5 +224,11 @@
   },
   "refine_failed": {
     "message": "Refining failed."
+  },
+  "eraser": {
+    "message": "Eraser"
+  },
+  "eraserHint": {
+    "message": "Removes hits of other profiles."
   }
 }

@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { expect, FIXTURE, profile, setProfiles, test } from "./extension";
+import { expect, FIXTURE, profile, setProfiles, stats, test } from "./extension";
 
 test("creates a profile in the popup and highlights the page", async ({
   context,
@@ -136,4 +136,37 @@ test("migrates plain terms of an older version", async ({ context, worker, exten
   const popup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/src/popup/index.html`);
   await expect(popup.locator("textarea")).toHaveValue("/C\\+\\+/\nBananas are");
+});
+
+test("an eraser takes away hits and their count until it gets a color again", async ({
+  context,
+  worker,
+  extensionId,
+}) => {
+  await setProfiles(worker, [
+    profile("a", "#e8590c", ["apple"]),
+    profile("b", "#1971c2", ["bananas"], { priority: 1 }),
+  ]);
+  const page = await context.newPage();
+  await page.goto("http://127.0.0.1:4173/basic.html");
+  const marks = page.locator("mark[data-sh-profile]");
+  const erased = page.locator('mark[data-sh-profile="a"]');
+  await expect(erased).not.toHaveCount(0);
+  const before = await marks.count();
+
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extensionId}/src/popup/index.html`);
+  const second = popup.locator("li").nth(1);
+  await second.locator("textarea").fill("apple");
+  await second.getByRole("button", { name: "Eraser" }).click();
+
+  // The second profile now erases everything the first one finds.
+  await page.bringToFront();
+  await expect(marks).toHaveCount(0);
+  await expect.poll(async () => (await stats(worker)).counts.a).toBe(0);
+  expect((await stats(worker)).counts.b).toBeGreaterThan(0);
+
+  await second.locator("button.preset").first().click();
+  await expect.poll(() => marks.count()).toBeGreaterThan(0);
+  expect(before).toBeGreaterThan(0);
 });

@@ -9,7 +9,7 @@ import {
 import { termToQuery } from "./query/migrate";
 
 export const STORAGE_KEY = "semphasize";
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 /** The part of `browser.storage.local` that is used here. */
 export interface StorageArea {
@@ -74,6 +74,16 @@ const migrations: Record<number, (data: Record<string, unknown>) => Record<strin
           isRecord(profile) && profile.threshold === 0.55
             ? { ...profile, threshold: DEFAULT_THRESHOLD }
             : profile,
+        )
+      : data.profiles,
+  }),
+  // Version 5 added eraser profiles.
+  4: (data) => ({
+    ...data,
+    schemaVersion: 5,
+    profiles: Array.isArray(data.profiles)
+      ? data.profiles.map((profile: unknown) =>
+          isRecord(profile) ? { eraser: false, ...profile } : profile,
         )
       : data.profiles,
   }),
