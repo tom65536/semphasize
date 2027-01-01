@@ -12,6 +12,11 @@ import { VectorCache } from "./vector-cache";
 
 const CACHE_NAME = "semphasize-model";
 
+async function unzipJson(response: Response): Promise<unknown> {
+  const stream = response.body!.pipeThrough(new DecompressionStream("gzip"));
+  return new Response(stream).json();
+}
+
 async function loadStatic() {
   const base = new URL(STATIC_MODEL.baseUrl, browser.runtime.getURL("/"));
   const file = async (name: string): Promise<Response> => {
@@ -20,7 +25,7 @@ async function loadStatic() {
     return response;
   };
   const [tokenizer, data] = await Promise.all([
-    file("tokenizer.json").then((response) => response.json() as Promise<unknown>),
+    file("tokenizer.json.gz").then(unzipJson),
     file("embeddings.bin").then((response) => response.arrayBuffer()),
   ]);
   return createStaticModel(tokenizer, data, STATIC_MODEL.dim);

@@ -5,6 +5,7 @@
  */
 import { createHash } from "node:crypto";
 import { access, mkdir, writeFile } from "node:fs/promises";
+import { gzipSync } from "node:zlib";
 import { prune } from "./prune.mjs";
 
 const REVISION = "73908c3438cf03b6a01bcb9611d62b23d0726f08";
@@ -41,7 +42,9 @@ if (!done) {
 
   const result = prune(tokenizer, matrix, SOURCE_DIM, DIM);
   await mkdir(OUT, { recursive: true });
-  await writeFile(new URL("tokenizer.json", OUT), JSON.stringify(result.tokenizer));
+  // Compressed: the Firefox add-on linter rejects JSON files above 5 MB.
+  const json = JSON.stringify(result.tokenizer);
+  await writeFile(new URL("tokenizer.json.gz", OUT), gzipSync(json));
   await writeFile(new URL("embeddings.bin", OUT), result.data);
   console.log("Static model:", result.tokenizer.model.vocab.length, "tokens");
 }

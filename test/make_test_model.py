@@ -3,6 +3,7 @@
 Every word has a fixed vector, so that synonyms are similar by construction.
 """
 
+import gzip
 import hashlib
 import json
 import pathlib
@@ -74,7 +75,7 @@ static_tokenizer["model"]["unk_id"] = 1
 rows = numpy.array(static_vectors, dtype=numpy.float32)
 scales = rows.max(axis=1) / 127
 values = numpy.round(rows / numpy.where(scales == 0, 1, scales)[:, None]).astype(numpy.int8)
-files["static/tokenizer.json"] = json.dumps(static_tokenizer).encode()
+files["static/tokenizer.json.gz"] = gzip.compress(json.dumps(static_tokenizer).encode(), mtime=0)
 files["static/embeddings.bin"] = scales.astype("<f4").tobytes() + values.tobytes()
 
 (OUT / "static").mkdir(parents=True, exist_ok=True)

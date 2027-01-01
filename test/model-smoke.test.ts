@@ -3,6 +3,7 @@
  * `MODEL_SMOKE=1 npx vitest run --config vitest.smoke.config.ts`.
  */
 import { readFile } from "node:fs/promises";
+import { gunzipSync } from "node:zlib";
 import * as ort from "onnxruntime-web/wasm";
 import { expect, it } from "vitest";
 import { chunkText } from "../src/lib/embedder";
@@ -91,7 +92,8 @@ it("separates related from unrelated sentences", { timeout: 600_000 }, async () 
 it("finds related sentences with the static embeddings", async () => {
   const folder = `public/${STATIC.baseUrl}`;
   let started = performance.now();
-  const tokenizer = JSON.parse(await readFile(`${folder}tokenizer.json`, "utf8")) as unknown;
+  const zipped = await readFile(`${folder}tokenizer.json.gz`);
+  const tokenizer = JSON.parse(String(gunzipSync(zipped))) as unknown;
   const data = await readFile(`${folder}embeddings.bin`);
   const model = createStaticModel(tokenizer, new Uint8Array(data).buffer, STATIC.dim);
   console.log("static load ms", Math.round(performance.now() - started), "bytes", data.length);

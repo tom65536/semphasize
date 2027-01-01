@@ -215,7 +215,7 @@ Milestone: `phase-2-semantic`. Ziel: semantische Markierung lokal; Regeln aus AG
 
 Entscheidungen:
 
-- Modell `Xenova/paraphrase-multilingual-MiniLM-L12-v2` (q8, en und de, ca. 135 MB), an eine Revision gebunden, mit SHA-256-Prüfung. Download automatisch, sobald ein semantisches Profil aktiv ist.
+- Modell `Xenova/paraphrase-multilingual-MiniLM-L12-v2` (q8, en und de, ca. 135 MB), an eine Revision gebunden, mit SHA-256-Prüfung. Download erst beim Nachschärfen (2.5).
 - `onnxruntime-web` und `@huggingface/tokenizers` direkt statt Transformers.js (weniger Abhängigkeiten).
 - Ein Chunk je Satz (höchstens 70 Wörter), ohne Überlappung: so ist die Markierung genau ein Satz.
 - Schwellen an diesem Modell gemessen: streng 0,55, ausgewogen 0,45 (Default), weit 0,35. Die CI prüft mit dem echten Modell, dass verwandte Satzpaare klar über unverwandten liegen.
@@ -243,6 +243,18 @@ Entscheidungen:
 - [x] `src/lib/rake.ts`: RAKE als pure Funktion, Stoppwortlisten en/de
 - [x] Globale Einstellung `KeywordSettings {enabled, bold, caps}` (Default: aus)
 - [x] Markierung nur mit Fettschrift und/oder Großbuchstaben (AGENTS.md 4.9)
+
+---
+
+## 2.5 Statische Embeddings und Nachschärfen
+
+Geschwindigkeit ist wichtiger als Qualität, deshalb markiert zuerst ein statisches Modell.
+
+- [x] `potion-multilingual-128M`, beim Bauen auf en/de-Tokens, 128 Dimensionen und 8 Bit verkleinert, Teil des Pakets (kein Download)
+- [x] Button „Nachschärfen" im Popup: MiniLM (siehe oben) überarbeitet die Treffer der Seite, Download erst beim ersten Klick
+- [ ] Ladezeiten und Inferenzzeiten im Browser messen und anzeigen
+
+Bekannte Grenze: Die statischen Embeddings finden nichts über Sprachgrenzen hinweg und sind im Deutschen schwächer.
 
 ---
 
