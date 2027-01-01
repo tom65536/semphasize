@@ -19,6 +19,17 @@ const PAIRS = [
   ["Inflation", "Die Preise für Lebensmittel steigen immer weiter."],
   ["Auto", "Die Sitzung wurde auf Freitag verschoben."],
   ["heart disease", "The museum opens at ten in the morning."],
+  ["car", "The new automobile drives very fast."],
+  ["solar energy", "Photovoltaic panels turn sunlight into electricity."],
+  ["heart disease", "Doctors warn that high blood pressure damages the heart."],
+  ["Wohnungsnot", "In den Städten fehlen bezahlbare Wohnungen."],
+  ["election", "Voters will choose a new parliament in May."],
+  ["layoffs at a company", "The firm will cut two thousand jobs next year."],
+  ["solar energy", "He sent the letter to the wrong address."],
+  ["Datenschutz", "Der Hund schläft unter dem Küchentisch."],
+  ["Wohnungsnot", "Das Orchester probt für das Konzert."],
+  ["Fußball", "Die Rechnung ist bis Monatsende zu bezahlen."],
+  ["Inflation", "Wir wandern am Wochenende in den Bergen."],
 ] as const;
 
 it("compares variants", { timeout: 600_000 }, async () => {
@@ -41,11 +52,32 @@ it("compares variants", { timeout: 600_000 }, async () => {
   const variants: [string, (text: string) => Promise<Float32Array>][] = [
     ["full", async (text) => full(text)],
   ];
-  for (const keep of [80_000, 150_000, 1e9]) {
-    const result = prune(tokenizerJson, matrix, 256, keep);
-    const model = createStaticModel(result.tokenizer, result.data.buffer as ArrayBuffer, 256);
-    console.log(keep, "tokens", result.tokenizer.model.vocab.length, "bytes", result.data.length);
-    variants.push([String(keep), async (text) => (await model.embed([text]))[0]!]);
+  // Variants: characters of English and German only, and fewer dimensions (PCA order).
+  const enDe = /^[▁A-Za-zÄÖÜäöüßéè\p{N}\p{P}\p{S}]+$/u;
+  const narrow = {
+    ...tokenizerJson,
+    model: {
+      ...tokenizerJson.model,
+      vocab: tokenizerJson.model.vocab.map(([token, score]: [string, number], id: number) =>
+        id === tokenizerJson.model.unk_id || enDe.test(token) ? [token, score] : ["Ω", score],
+      ),
+    },
+  };
+  for (const [name, source, dim] of [
+    ["ende256", narrow, 256],
+    ["latin128", tokenizerJson, 128],
+    ["ende128", narrow, 128],
+    ["ende64", narrow, 64],
+  ] as const) {
+    const cut = new Float32Array((matrix.length / 256) * dim);
+    for (let row = 0; row < matrix.length / 256; row++) {
+      cut.set(matrix.subarray(row * 256, row * 256 + dim), row * dim);
+    }
+    const result = prune(source, cut, dim, 1e9);
+    const model = createStaticModel(result.tokenizer, result.data.buffer as ArrayBuffer, dim);
+    const json = JSON.stringify(result.tokenizer).length;
+    console.log(name, "tokens", result.tokenizer.model.vocab.length, result.data.length, json);
+    variants.push([name, async (text) => (await model.embed([text]))[0]!]);
   }
   for (const [phrase, sentence] of PAIRS) {
     const scores = [];
