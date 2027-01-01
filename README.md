@@ -2,8 +2,15 @@
 
 Semantic Highlighter Browser Extension
 
-Highlights the queries of several search profiles at once, each with a colored underline.
-Semantic highlighting is not implemented yet (see [docs/plan/PLAN.md](docs/plan/PLAN.md)).
+Highlights several search profiles at once. A profile works in one of two modes:
+
+- **Search terms:** queries (see below), marked with a colored underline.
+- **By meaning:** phrases in plain words (English or German), sentences with a similar meaning
+  get a colored background. A language model runs on your device; it is downloaded once
+  (about 135 MB, from huggingface.co) when the first such profile is used.
+
+In the settings, keywords of the current page can be highlighted in bold or all caps.
+Next steps are listed in [docs/plan/PLAN.md](docs/plan/PLAN.md).
 
 ## Queries
 
@@ -50,7 +57,8 @@ npm ci
 npm test                  # unit tests
 npm run build             # Chrome, output in dist/
 npx playwright install chromium
-npm run test:e2e          # end-to-end tests against dist/
+npm run test:e2e          # end-to-end tests with a tiny test model (dist-e2e/)
+python3 test/make_test_model.py  # regenerates that model (needs onnx and numpy)
 npm run build:firefox     # Firefox, output in dist-firefox/
 npm run package:firefox   # artifacts/semphasize-<version>.xpi (needs zip)
 ```
@@ -58,10 +66,13 @@ npm run package:firefox   # artifacts/semphasize-<version>.xpi (needs zip)
 ## Permissions
 
 The extension reads and changes the pages you visit (`<all_urls>`) to highlight terms.
-Nothing leaves the browser.
+The text of pages never leaves the browser. The only request of the extension is the
+download of the language model. `offscreen` (Chrome only) and `wasm-unsafe-eval` are needed
+to run it.
 
 ## Known limits
 
 - Scroll bar markers follow the page scroll only, not scrollable areas inside a page.
 - Stemming uses German rules on pages declared as German and English rules otherwise.
 - Text in frames and shadow roots is not searched.
+- Semantic highlighting of a long page takes several seconds; it appears step by step.

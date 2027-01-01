@@ -55,7 +55,7 @@ export function profile(id: string, color: string, terms: string[], extra: objec
     mode: "literal",
     stemming: false,
     caseSensitive: false,
-    threshold: 0.55,
+    threshold: 0.45,
     enabled: true,
     priority: 0,
     alert: "off",

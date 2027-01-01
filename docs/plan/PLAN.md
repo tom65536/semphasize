@@ -211,44 +211,38 @@ Der Seitentext wird an den Worttrennern in Grundtoken zerlegt. Enthält ein Stü
 
 # Phase 2 – Semantic (Modell, Embeddings, Threshold-UI)
 
-Milestone: `phase-2-semantic`. Ziel: semantische Markierung lokal per Transformers.js; alle Regeln aus AGENTS.md 4.1–4.5.
+Milestone: `phase-2-semantic`. Ziel: semantische Markierung lokal; Regeln aus AGENTS.md 4.1–4.5.
 
-## 2.1 Embedder-Infrastruktur (Chrome)
-- [ ] Offscreen Document (`chrome.offscreen`) mit Modell-Lade-Logik, Singleton + Referenzzählung
-- [ ] Message-Protocol v1 (`ensureModel`, `embed`, `search`, `clearCache`) mit Schema-Guard
-- [ ] Modell-Config in `src/models/config.ts`, SHA-256-Integritätsprüfung, Download-Progress-Event
+Entscheidungen:
 
-**Akzeptanzkriterien:**
-- [ ] Erstnutzer-Flow: Popup zeigt „Modell wird heruntergeladen (~25 MB)"; Extension bleibt literal-funktional bis ready
-- [ ] Message-Tests: unbekannte Shapes werden verworfen
+- Modell `Xenova/paraphrase-multilingual-MiniLM-L12-v2` (q8, en und de, ca. 135 MB), an eine Revision gebunden, mit SHA-256-Prüfung. Download automatisch, sobald ein semantisches Profil aktiv ist.
+- `onnxruntime-web` und `@huggingface/tokenizers` direkt statt Transformers.js (weniger Abhängigkeiten).
+- Ein Chunk je Satz (höchstens 70 Wörter), ohne Überlappung: so ist die Markierung genau ein Satz.
+- Schwellen an diesem Modell gemessen: streng 0,55, ausgewogen 0,45 (Default), weit 0,35. Die CI prüft mit dem echten Modell, dass verwandte Satzpaare klar über unverwandten liegen.
+
+## 2.1 Embedder-Infrastruktur
+- [x] Chrome: Offscreen Document; Firefox: Background-Seite; eine Modellinstanz
+- [x] Message-Protocol v1 (`ensureModel`, `modelStatus`, `search`, `clearCache`) mit Schema-Guard (`embed` entfällt: Vektoren bleiben in der Engine)
+- [x] Modell-Config in `src/models/config.ts`, SHA-256-Integritätsprüfung, Download-Fortschritt
+- [ ] Modell bei Nichtbenutzung entladen (Referenzzählung)
 
 ## 2.2 Chunk-Embeddings & Cache
-- [ ] Satz-Chunking (max ~256 Token, ein Satz Overlap) in `src/lib/embedder.ts`
-- [ ] Pre-Filter (Länge > 20 Zeichen), Batching 8–16
-- [ ] IndexedDB-Cache (`idb`), Key `hash(modelId + chunk)`, 50 MB LRU
-- [ ] Abort bei `visibilitychange` hidden
-
-**Akzeptanzkriterien:**
-- [ ] Cache-Hit-Typ-Tests, LRU-Eviction-Test
-- [ ] Budget: gecachter Modellstart < 1.5 s bis erster Embedding-Batch; 50-KB-Seite < 2 s (q8 MiniLM, WASM)
+- [x] Satz-Chunking in `src/lib/embedder.ts`
+- [x] Pre-Filter (Länge > 20 Zeichen), Batching 8
+- [x] IndexedDB-Cache (`idb`), Key `hash(modelId + chunk)`, 50 MB LRU
+- [x] Keine weiteren Anfragen bei verborgenem Tab
+- [ ] Budget: 50-KB-Seite < 2 s (gemessen in der CI: ca. 10 s mit einem Thread; erste Treffer erscheinen nach dem ersten Paket). Nächste Schritte: mehrere WASM-Threads (Cross-Origin-Isolation), WebGPU
 
 ## 2.3 Semantisches Matching & UI
-- [ ] `search`-Aufruf über alle Profile mit `mode: 'semantic'`, Cosine-Threshold pro Profil (Default 0.55, Presets strict/balanced/broad)
-- [ ] Semantische Treffer nur mit Hintergrundfarbe in Profilfarbe (AGENTS.md 4.8)
-- [ ] Optionsseite: Modell-Status, Threshold, `experimentalWebgpu`-Flag (off)
-
-**Akzeptanzkriterien:**
-- [ ] E2E: Fixture mit Synonymen, semantische Treffer erscheinen, bei deaktiviertem Modus nichts
-- [ ] Kontrast ≥ 4.5:1 zwischen Text und semantischer Hintergrundfarbe
+- [x] Suche über alle Profile mit `mode: 'semantic'`, Schwelle pro Profil (Presets streng/ausgewogen/weit)
+- [x] Semantische Treffer nur mit Hintergrundfarbe in Profilfarbe, Kontrast ≥ 4.5:1
+- [x] Popup: Modus, Schwelle, Modell-Status; Einstellungsseite: Modell-Status, Modell und Cache löschen
+- [ ] `experimentalWebgpu`-Flag (braucht ein zweites WASM-Paket)
 
 ## 2.4 Keyword-Extraktion (RAKE)
-- [ ] `src/lib/rake.ts`: RAKE als pure Funktion, Stoppwortlisten en/de
-- [ ] Globale Einstellung `KeywordSettings {enabled, bold, caps}` (Default: aus), unabhängig von Profilen
-- [ ] Markierung nur mit Fettschrift und/oder Großbuchstaben (AGENTS.md 4.9)
-
-**Akzeptanzkriterien:**
-- [ ] Unit-Tests: Kandidatenbildung und Scoring für en und de
-- [ ] E2E: bei deaktivierter Einstellung keine Keyword-Markierung
+- [x] `src/lib/rake.ts`: RAKE als pure Funktion, Stoppwortlisten en/de
+- [x] Globale Einstellung `KeywordSettings {enabled, bold, caps}` (Default: aus)
+- [x] Markierung nur mit Fettschrift und/oder Großbuchstaben (AGENTS.md 4.9)
 
 ---
 

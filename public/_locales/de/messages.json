@@ -155,7 +155,7 @@
     "message": "Suchbegriffe"
   },
   "modeSemantic": {
-    "message": "nach Bedeutung"
+    "message": "nach Bedeutung (lädt einmalig ca. 135 MB)"
   },
   "phrases": {
     "message": "Formulierungen (eine pro Zeile)"

@@ -1,4 +1,11 @@
-import { createProfile, isRecord, parseProfile, sortByPriority, type Profile } from "./profiles";
+import {
+  createProfile,
+  DEFAULT_THRESHOLD,
+  isRecord,
+  parseProfile,
+  sortByPriority,
+  type Profile,
+} from "./profiles";
 import { termToQuery } from "./query/migrate";
 
 export const STORAGE_KEY = "semphasize";
@@ -57,7 +64,19 @@ const migrations: Record<number, (data: Record<string, unknown>) => Record<strin
       : data.profiles,
   }),
   // Version 4 added the keyword settings.
-  3: (data) => ({ ...data, schemaVersion: 4, keywords: { ...DEFAULT_KEYWORDS } }),
+  // Semantic mode did not exist yet, so the old default threshold moves to the new one.
+  3: (data) => ({
+    ...data,
+    schemaVersion: 4,
+    keywords: { ...DEFAULT_KEYWORDS },
+    profiles: Array.isArray(data.profiles)
+      ? data.profiles.map((profile: unknown) =>
+          isRecord(profile) && profile.threshold === 0.55
+            ? { ...profile, threshold: DEFAULT_THRESHOLD }
+            : profile,
+        )
+      : data.profiles,
+  }),
 };
 
 function parseKeywords(raw: unknown): KeywordSettings {

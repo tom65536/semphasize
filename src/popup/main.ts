@@ -25,9 +25,9 @@ const modelStatus = element("p", { id: "model", role: "status" });
 
 /** Thresholds of the cosine similarity: a higher value marks less. */
 const PRESETS = [
-  ["presetStrict", 0.65],
-  ["presetBalanced", 0.55],
-  ["presetBroad", 0.45],
+  ["presetStrict", 0.55],
+  ["presetBalanced", 0.45],
+  ["presetBroad", 0.35],
 ] as const;
 
 function element<K extends keyof HTMLElementTagNameMap>(

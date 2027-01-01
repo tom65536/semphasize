@@ -18,7 +18,7 @@ export interface Profile {
   alert: ProfileAlert;
 }
 
-export const DEFAULT_THRESHOLD = 0.55;
+export const DEFAULT_THRESHOLD = 0.45;
 export const MIN_THRESHOLD = 0.3;
 export const MAX_THRESHOLD = 0.9;
 export const COLOR_PRESETS = ["#e8590c", "#1971c2", "#2f9e44", "#c2255c", "#7048e8", "#f08c00"];

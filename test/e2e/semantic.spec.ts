@@ -41,7 +41,7 @@ test("shows the model state and mode options in the popup", async ({
   await popup.goto(`chrome-extension://${extensionId}/src/popup/index.html`);
 
   await expect(popup.locator("#model")).toHaveAttribute("data-status", "ready");
-  await expect(popup.locator("select.threshold")).toHaveValue("0.55");
+  await expect(popup.locator("select.threshold")).toHaveValue("0.45");
   await popup.locator("select.mode").selectOption("literal");
   await expect(popup.locator("#model")).toBeHidden();
   await expect(popup.getByText("Stemming")).toBeVisible();
