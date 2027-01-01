@@ -188,17 +188,33 @@ function options(profile: Profile): Node {
 function item(profile: Profile, index: number): Node {
   const { id } = profile;
   const color = element("input", { type: "color", value: profile.color, title: t("color") });
-  color.addEventListener("input", () => update(id, { color: color.value }));
+  // Choosing a color turns an eraser back into a highlighter.
+  const paint = (value: string): void => {
+    const wasEraser = profiles.some((other) => other.id === id && other.eraser);
+    const change = { color: value, eraser: false };
+    if (!wasEraser) return update(id, change);
+    restructure(profiles.map((other) => (other.id === id ? { ...other, ...change } : other)));
+  };
+  color.addEventListener("change", () => paint(color.value));
 
   const presets = COLOR_PRESETS.map((preset) => {
     const swatch = element("button", { type: "button", className: "preset", title: preset });
     swatch.style.background = preset;
     swatch.addEventListener("click", () => {
       color.value = preset;
-      update(id, { color: preset });
+      paint(preset);
     });
     return swatch;
   });
+  const eraser = element(
+    "button",
+    { type: "button", className: "preset eraser", title: t("eraser"), ariaLabel: t("eraser") },
+    "⌫",
+  );
+  eraser.setAttribute("aria-pressed", String(profile.eraser));
+  eraser.addEventListener("click", () =>
+    restructure(profiles.map((other) => (other.id === id ? { ...other, eraser: true } : other))),
+  );
 
   const literal = profile.mode === "literal";
   const problems = element("ul", { className: "problems", role: "status" });
@@ -238,12 +254,20 @@ function item(profile: Profile, index: number): Node {
       checkbox(t("enabled"), profile.enabled, (enabled) => update(id, { enabled })),
       color,
       ...presets,
+      eraser,
     ),
     element("div", { className: "row" }, modeSelect(profile)),
     terms,
     problems,
     options(profile),
-    element("div", { className: "row" }, element("label", {}, `${t("alertLabel")} `, alert), hits),
+    element(
+      "div",
+      { className: "row" },
+      profile.eraser
+        ? element("span", {}, t("eraserHint"))
+        : element("label", {}, `${t("alertLabel")} `, alert),
+      hits,
+    ),
     element(
       "div",
       { className: "row" },

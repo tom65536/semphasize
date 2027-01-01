@@ -5,6 +5,8 @@ export interface Profile {
   id: string;
   /** `#rrggbb` */
   color: string;
+  /** Marks nothing and takes away the hits of other profiles that it overlaps. */
+  eraser: boolean;
   terms: string[];
   mode: ProfileMode;
   stemming: boolean;
@@ -27,6 +29,7 @@ export function createProfile(id: string, overrides: Partial<Omit<Profile, "id">
   return {
     id,
     color: "#e8590c",
+    eraser: false,
     terms: [],
     mode: "literal",
     stemming: false,
@@ -51,10 +54,22 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 /** Returns a clean profile, or `null` if the value is not a valid profile. */
 export function parseProfile(value: unknown): Profile | null {
   if (!isRecord(value)) return null;
-  const { id, color, terms, mode, stemming, caseSensitive, threshold, enabled, priority, alert } =
-    value;
+  const {
+    id,
+    color,
+    eraser,
+    terms,
+    mode,
+    stemming,
+    caseSensitive,
+    threshold,
+    enabled,
+    priority,
+    alert,
+  } = value;
   if (typeof id !== "string" || !/^[\w-]{1,64}$/.test(id)) return null;
   if (typeof color !== "string" || !/^#[0-9a-f]{6}$/i.test(color)) return null;
+  if (typeof eraser !== "boolean") return null;
   if (!Array.isArray(terms) || !terms.every((term) => typeof term === "string")) return null;
   if (mode !== "literal" && mode !== "semantic") return null;
   if (typeof stemming !== "boolean" || typeof caseSensitive !== "boolean") return null;
@@ -66,6 +81,7 @@ export function parseProfile(value: unknown): Profile | null {
   return {
     id,
     color,
+    eraser,
     terms: normalizeTerms(terms),
     mode,
     stemming,

@@ -1,4 +1,5 @@
 import { browser } from "../lib/compat";
+import { analyze } from "../lib/erase";
 import { collectSegments, Highlighter, MARK_SELECTOR } from "../lib/highlighter";
 import type { Span } from "../lib/layers";
 import { createMatcher, detectLanguage, type Matcher } from "../lib/matcher";
@@ -71,14 +72,12 @@ async function scan(run: number): Promise<void> {
     if (!(await pause())) return;
   }
   const texts = segments.map((segment) => segment.text);
-  const { matches, counts } = matcher.search(texts);
-  const found = semantic.search(texts);
+  const { spans: hits, counts } = analyze(texts, matcher, semantic.search(texts), profiles);
   const extracted = keywords.enabled ? extractKeywords(texts, language()) : [];
   for (const [index, segment] of segments.entries()) {
     if (!(await pause())) return;
     const spans: Span[] = [
-      ...matches[index]!.map((match) => ({ ...match, layer: "literal" as const })),
-      ...found.spans[index]!,
+      ...hits[index]!,
       ...findKeywords(segment.text, extracted).map((hit) => ({
         ...hit,
         layer: "keyword" as const,
@@ -89,27 +88,12 @@ async function scan(run: number): Promise<void> {
   }
   scanMs = performance.now() - started;
   markers.update();
-  report(mergeCounts(counts, found));
+  report(counts);
   // Only now, so that literal hits never wait for the model.
   semantic.request();
 }
 
 const language = () => detectLanguage(document.documentElement.lang);
-
-/** Semantic counts stay missing as long as parts of the page are unknown. */
-function mergeCounts(
-  counts: Record<string, number>,
-  found: ReturnType<SemanticSearch["search"]>,
-): Record<string, number> {
-  const result = { ...counts };
-  for (const profile of profiles) {
-    if (profile.mode !== "semantic") continue;
-    const count = found.counts[profile.id] ?? 0;
-    if (count > 0 || found.complete) result[profile.id] = count;
-    else delete result[profile.id];
-  }
-  return result;
-}
 
 function schedule(): void {
   if (waiting) return;
@@ -125,7 +109,7 @@ function schedule(): void {
 function stats(): Stats {
   const texts = collectSegments(document.body, true).map((segment) => segment.text);
   return {
-    counts: mergeCounts(matcher.search(texts).counts, semantic.search(texts)),
+    counts: analyze(texts, matcher, semantic.search(texts), profiles).counts,
     scanMs,
     refine: semantic.state,
   };

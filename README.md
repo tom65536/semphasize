@@ -13,6 +13,9 @@ Highlights several search profiles at once. A profile works in one of two modes:
   checks the page again with a more accurate model (MiniLM), which is downloaded once
   (about 135 MB, from huggingface.co) on first use.
 
+A profile can be an **eraser** (⌫ next to the colors): it marks nothing, and hits of other
+profiles that it overlaps are neither marked nor counted.
+
 In the settings, keywords of the current page can be highlighted in bold or all caps.
 Next steps are listed in [docs/plan/PLAN.md](docs/plan/PLAN.md).
 

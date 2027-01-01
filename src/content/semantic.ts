@@ -13,8 +13,6 @@ const PRECISE_RETRY_MS = 2000;
 export interface SemanticResult {
   /** Spans of each paragraph. */
   spans: Span[][];
-  /** Matching chunks per profile id. */
-  counts: Record<string, number>;
   complete: boolean;
 }
 
@@ -78,7 +76,6 @@ export class SemanticSearch {
 
   /** Marks what is known already and notes what has to be asked for. */
   search(paragraphs: readonly string[]): SemanticResult {
-    const counts: Record<string, number> = {};
     const missing = new Set<string>();
     const unrefined = new Set<string>();
     const spans = paragraphs.map((text) => {
@@ -90,7 +87,6 @@ export class SemanticSearch {
           missing.add(chunk.text);
           return [];
         }
-        for (const { profileId } of matches) counts[profileId] = (counts[profileId] ?? 0) + 1;
         return matches.map((match) => ({
           start: chunk.start,
           end: chunk.end,
@@ -104,7 +100,7 @@ export class SemanticSearch {
     });
     this.missing = [...missing];
     this.unrefined = [...unrefined];
-    return { spans, counts, complete: missing.size === 0 };
+    return { spans, complete: missing.size === 0 };
   }
 
   /** Asks for the next chunks, unless the tab is hidden. Unknown ones come first. */

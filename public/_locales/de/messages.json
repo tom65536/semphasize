@@ -224,5 +224,11 @@
   },
   "refine_failed": {
     "message": "Nachschärfen fehlgeschlagen."
+  },
+  "eraser": {
+    "message": "Radierer"
+  },
+  "eraserHint": {
+    "message": "Entfernt Treffer anderer Profile."
   }
 }
