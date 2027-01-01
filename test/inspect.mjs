@@ -22,7 +22,9 @@ console.log("PRE", JSON.stringify(t.pre_tokenizer));
 console.log("POST", JSON.stringify(t.post_processor).slice(0, 300));
 console.log("ADDED", JSON.stringify(t.added_tokens.slice(0, 8)));
 console.log("SAMPLE", JSON.stringify([...vocab.slice(0, 40), ...vocab.slice(1000, 1030)]));
-const latin = vocab.filter(([token]) => /^[\p{Script=Latin}\p{Script=Common}\p{M}▁#]*$/u.test(token));
+const latin = vocab.filter(([token]) =>
+  /^[\p{Script=Latin}\p{Script=Common}\p{M}▁#]*$/u.test(token),
+);
 console.log("LATIN", latin.length);
 const weights = await get("model.safetensors");
 const length = Number(weights.readBigUInt64LE(0));
