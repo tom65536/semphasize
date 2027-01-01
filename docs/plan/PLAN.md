@@ -250,7 +250,7 @@ Entscheidungen:
 
 Geschwindigkeit ist wichtiger als Qualität, deshalb markiert zuerst ein statisches Modell.
 
-- [x] `potion-multilingual-128M`, beim Bauen auf en/de-Tokens, 128 Dimensionen und 8 Bit verkleinert, Teil des Pakets (kein Download)
+- [x] `potion-multilingual-128M`, beim Bauen auf en/de-Tokens, 256 Dimensionen und 8 Bit verkleinert, Teil des Pakets (kein Download)
 - [x] Button „Nachschärfen" im Popup: MiniLM (siehe oben) überarbeitet die Treffer der Seite, Download erst beim ersten Klick
 - [ ] Ladezeiten und Inferenzzeiten im Browser messen und anzeigen
 

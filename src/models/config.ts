@@ -27,9 +27,9 @@ export interface StaticConfig {
 
 /** Written by `scripts/static-model.mjs`. */
 export const STATIC: StaticConfig = {
-  id: "potion-multilingual-128M@73908c3:en-de-128-int8",
+  id: "potion-multilingual-128M@73908c3:en-de-256-int8",
   baseUrl: "model/static/",
-  dim: 128,
+  dim: 256,
 };
 
 export const MULTILINGUAL: ModelConfig = {

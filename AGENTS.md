@@ -118,7 +118,7 @@ Validate all messages with a small schema guard (hand-written or Zod); fail clos
 
 | Purpose | Model | Where it comes from |
 |---|---|---|
-| First marks | `minishlab/potion-multilingual-128M` (static, MIT), cut to English and German tokens, 128 dimensions, 8 bit | built by `scripts/static-model.mjs`, part of the extension package |
+| First marks | `minishlab/potion-multilingual-128M` (static, MIT), cut to English and German tokens, 256 dimensions, 8 bit | built by `scripts/static-model.mjs`, part of the extension package |
 | Refine | `Xenova/paraphrase-multilingual-MiniLM-L12-v2` (q8, about 135 MB) | downloaded when the user first clicks "Refine" |
 
 - Every download is pinned to a revision and verified with SHA-256 before first use: at build time in the script, at runtime with the values in `src/models/config.ts`.

@@ -15,7 +15,7 @@ const SHA256 = {
   "model.safetensors": "14b5eb39cb4ce5666da8ad1f3dc6be4346e9b2d601c073302fa0a31bf7943397",
 };
 const SOURCE_DIM = 256;
-const DIM = 128;
+const DIM = 256;
 const OUT = new URL("../public/model/static/", import.meta.url);
 
 async function download(path) {

@@ -13,6 +13,7 @@ import { createStaticModel } from "../src/lib/static-model";
 import { staticThreshold } from "../src/lib/thresholds";
 import { cosine } from "../src/lib/similarity";
 import { MULTILINGUAL, STATIC } from "../src/models/config";
+import { TOPICS } from "./eval/topics";
 
 /** [phrase of a profile, sentence, should it be marked?] */
 const PAIRS: [string, string, boolean][] = [
@@ -119,5 +120,34 @@ it("finds related sentences with the static embeddings", async () => {
     const wrong = scores.filter((s) => !s.related && s.score >= threshold).length;
     console.log("static threshold", threshold.toFixed(2), "found", found, "wrong", wrong);
     if (preset >= 0.45) expect(wrong).toBe(0);
+  }
+
+  // Larger set in all four directions: every phrase against every sentence.
+  const known = new Map<string, Float32Array>();
+  for (const topic of TOPICS) {
+    for (const text of [...topic.en, ...topic.de]) {
+      known.set(text, (await model.embed([text]))[0]!);
+    }
+  }
+  const directions = [
+    ["en", "en"],
+    ["de", "de"],
+    ["en", "de"],
+    ["de", "en"],
+  ] as const;
+  for (const threshold of [0.15, 0.18, 0.2, 0.25, 0.3, 0.35, 0.4]) {
+    const parts = directions.map(([from, to]) => {
+      let found = 0;
+      let wrong = 0;
+      TOPICS.forEach((a, i) =>
+        TOPICS.forEach((b, j) => {
+          if (cosine(known.get(a[from][0])!, known.get(b[to][1])!) < threshold) return;
+          if (i === j) found++;
+          else wrong++;
+        }),
+      );
+      return `${from}>${to} ${found}/${TOPICS.length} wrong ${wrong}/${TOPICS.length * (TOPICS.length - 1)}`;
+    });
+    console.log("static topics", threshold.toFixed(2), parts.join(" | "));
   }
 });
