@@ -236,6 +236,7 @@ Entscheidungen:
 ## 2.3 Semantisches Matching & UI
 - [x] Suche über alle Profile mit `mode: 'semantic'`, Schwelle pro Profil (Presets streng/ausgewogen/weit)
 - [x] Semantische Treffer nur mit Hintergrundfarbe in Profilfarbe, Kontrast ≥ 4.5:1
+- [x] Farbintensität in vier Stufen nach Score: von der Schwelle bis zum vollen Wert des Modells (statisch 0,6, MiniLM 0,7)
 - [x] Popup: Modus, Schwelle, Modell-Status; Einstellungsseite: Modell-Status, Modell und Cache löschen
 - [ ] `experimentalWebgpu`-Flag (braucht ein zweites WASM-Paket)
 

@@ -1,5 +1,11 @@
 export type Layer = "literal" | "semantic" | "keyword";
 
+export const LEVELS = 4;
+
+export function toLevel(strength: number): number {
+  return Math.max(0, Math.min(Math.floor(strength * LEVELS), LEVELS - 1));
+}
+
 export interface Span {
   start: number;
   end: number;
@@ -8,6 +14,8 @@ export interface Span {
   profileId?: string;
   term?: string;
   priority: number;
+  /** Color intensity of a semantic hit, 0 to LEVELS - 1. */
+  level?: number;
 }
 
 /** A stretch of text with the same marks on every layer. */
@@ -53,5 +61,5 @@ export function toPieces(spans: readonly Span[]): Piece[] {
 
 /** Identifies the look of a piece. */
 export function pieceKey(piece: Piece): string {
-  return `${piece.literal?.profileId ?? ""}|${piece.semantic?.profileId ?? ""}|${piece.keyword ? "k" : ""}`;
+  return `${piece.literal?.profileId ?? ""}|${piece.semantic?.profileId ?? ""}:${piece.semantic?.level ?? ""}|${piece.keyword ? "k" : ""}`;
 }
