@@ -246,6 +246,25 @@ Entscheidungen:
 
 ---
 
+# Phase 2b – Radierer (#22)
+
+Milestone: `phase-2b-eraser`. Setzt Phase 2 voraus.
+
+**Ziel:** Ein Profil mit dem „Radierer" als Farbe nimmt Treffer anderer Profile weg.
+
+## 2b.1 Radierer-Profil
+- [ ] „Radierer" als zusätzliche Wahl bei der Profilfarbe; Schema-Migration, Export und Import
+- [ ] Funktioniert mit Suchbegriffen und nach Bedeutung
+- [ ] Überlappt ein Treffer eines anderen Profils einen Radierer-Treffer (auch nur teilweise), entfällt genau dieser Treffer, unabhängig von der Priorität
+- [ ] Entfallene Treffer werden nicht markiert, nicht gezählt (auch nicht für Badge-Hinweise und Scroll-Marker) und tragen zu keinem Ranking bei
+- [ ] Der Radierer selbst markiert nichts. Annahmen: seine Trefferzahl steht im Popup; Schlüsselwörter bleiben unberührt; manuelle Markierungen (4.1) haben Vorrang vor dem Radierer
+
+**Akzeptanzkriterien:**
+- [ ] Unit-Tests: teilweise und vollständige Überlappung, Zählung und Hinweise ohne die entfallenen Treffer
+- [ ] E2E: Radierer an und aus entfernt und zeigt die Markierung samt Trefferzahl
+
+---
+
 # Phase 3 – Ranking, Sidebar, SERP, Firefox, Release
 
 Milestone: `phase-3-release`.
@@ -289,6 +308,52 @@ Baut auf dem Firefox-Build aus 1.8 auf.
 - [ ] Store-Listing-Texte (en, de), Screenshots, Icons, Datenschutz-Erklärung („keine Datenübertragung")
 - [ ] `CHANGELOG.md`, Versionen synchron in Manifest + `package.json`
 - [ ] LICENSE-Datei (GPLv3 lt. aktueller Entscheidung) + Lizenz-Hinweis auf Optionsseite; Model-Lizenz in Release Notes
+
+---
+
+# Phase 3b – Kategorie-Modus mit GLiNER (#23)
+
+Milestone: `phase-3b-gliner`. Setzt Phase 2 voraus.
+
+**Ziel:** Je semantischem Profil zwischen „Ähnlichkeit" (Embedding und Kosinus) und „Kategorie" (GLiNER) wählen.
+
+## 3b.1 Modell und Freigabe
+- [ ] Vor Beginn: mehrsprachiges GLiNER-Modell (en, de) nach Größe, Lizenz und Laufzeit auswählen; Download nach AGENTS.md 11 freigeben lassen
+- [ ] Prüfen, ob `gliner.js` zu Manifest V3, der vorhandenen `onnxruntime-web`-Version und `npm audit` passt; sonst das Modell direkt ansteuern
+
+## 3b.2 Modus und Markierung
+- [ ] Profilfeld für das Verfahren (`similarity` | `category`) mit Migration; Auswahl im Popup
+- [ ] Im Kategorie-Modus ist jede Zeile eine Kategorie (z. B. „Person", „Chemische Verbindung")
+- [ ] Markiert werden die erkannten Textstellen (nicht ganze Sätze), nur mit Hintergrundfarbe
+- [ ] Eigene Schwellen, am gewählten Modell gemessen
+- [ ] Modell erst laden, wenn ein Kategorie-Profil aktiv ist; gleiche Regeln wie bisher (lokal, SHA-256, Fortschritt, löschbar)
+
+**Akzeptanzkriterien:**
+- [ ] E2E mit kleinem Testmodell; Prüfung mit dem echten Modell (en, de) in der CI
+- [ ] Ohne Kategorie-Profil kein zusätzlicher Download
+
+---
+
+# Phase 3c – PDF-Ansicht (#24)
+
+Milestone: `phase-3c-pdf`. Setzt Phase 2 voraus.
+
+**Ziel:** Markieren und Auswählen auch in PDFs, sowohl eingebettet als auch direkt geöffnet.
+
+## 3c.1 Eigene Ansicht mit pdf.js
+- [ ] pdf.js im Paket, Seiten mit Textebene darstellen
+- [ ] Eingebettete PDFs (`embed`, `object`, `iframe`) durch die Ansicht ersetzen, wo nötig
+- [ ] Direkt geöffnete PDFs in der Ansicht zeigen
+- [ ] Alle Markierungsarten, Trefferzahlen und Scroll-Marker wie auf Webseiten; Text auswählen und kopieren
+- [ ] Globale Einstellung zum Abschalten (Default: an, Annahme), falls die Ansicht auf Seiten Probleme macht
+
+## 3c.2 Vor Beginn klären
+- [ ] Nötige Berechtigungen zum Erkennen und Laden von PDFs (AGENTS.md 11). Das PDF wird dazu erneut vom ursprünglichen Server geladen, auch mit Anmeldung
+- [ ] Verhalten bei lokalen Dateien (`file:`) und bei PDFs ohne Textebene (OCR erst in 6.1)
+
+**Akzeptanzkriterien:**
+- [ ] E2E: Treffer in eingebettetem und direkt geöffnetem PDF; abgeschaltet bleibt die Seite unverändert
+- [ ] Fehler beim Laden führen zurück zur normalen Anzeige des Browsers
 
 ---
 
