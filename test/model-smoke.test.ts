@@ -9,6 +9,7 @@ import { chunkText } from "../src/lib/embedder";
 import { loadModelFiles } from "../src/lib/model-store";
 import { createModel } from "../src/lib/onnx-model";
 import { createStaticModel } from "../src/lib/static-model";
+import { staticThreshold } from "../src/lib/thresholds";
 import { cosine } from "../src/lib/similarity";
 import { MULTILINGUAL, STATIC } from "../src/models/config";
 
@@ -110,9 +111,11 @@ it("finds related sentences with the static embeddings", async () => {
   await model.embed(chunks.map((chunk) => chunk.text));
   console.log("static", chunks.length, "chunks in ms", Math.round(performance.now() - started));
 
-  for (const threshold of [0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45]) {
+  for (const preset of [0.55, 0.45, 0.35]) {
+    const threshold = staticThreshold(preset);
     const found = scores.filter((s) => s.related && s.score >= threshold).length;
     const wrong = scores.filter((s) => !s.related && s.score >= threshold).length;
-    console.log("static threshold", threshold, "found", found, "wrong", wrong);
+    console.log("static threshold", threshold.toFixed(2), "found", found, "wrong", wrong);
+    if (preset >= 0.45) expect(wrong).toBe(0);
   }
 });

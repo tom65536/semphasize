@@ -13,8 +13,8 @@ const SHA256 = {
   "tokenizer.json": "19f1909063da3cfe3bd83a782381f040dccea475f4816de11116444a73e1b6a1",
   "model.safetensors": "14b5eb39cb4ce5666da8ad1f3dc6be4346e9b2d601c073302fa0a31bf7943397",
 };
-const DIM = 256;
-const KEEP = 80_000;
+const SOURCE_DIM = 256;
+const DIM = 128;
 const OUT = new URL("../public/model/static/", import.meta.url);
 
 async function download(path) {
@@ -39,7 +39,7 @@ if (!done) {
   // A copy, because a Float32Array has to start at a multiple of four bytes.
   const matrix = new Float32Array(new Uint8Array(weights.subarray(from, to)).buffer);
 
-  const result = prune(tokenizer, matrix, DIM, KEEP);
+  const result = prune(tokenizer, matrix, SOURCE_DIM, DIM);
   await mkdir(OUT, { recursive: true });
   await writeFile(new URL("tokenizer.json", OUT), JSON.stringify(result.tokenizer));
   await writeFile(new URL("embeddings.bin", OUT), result.data);

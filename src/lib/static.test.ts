@@ -21,22 +21,23 @@ describe("static model", () => {
       ] as [string, number][],
     },
   };
-  // One row of two values per token.
-  const matrix = new Float32Array([0, 0, 3, 0, 9, 9, 0, 0.5, 1, 1, 2, 2]);
+  // One row of three values per token; the last one is cut off.
+  const matrix = new Float32Array([0, 0, 7, 3, 0, 7, 9, 9, 7, 0, 0.5, 7, 1, 1, 7, 2, 2, 7]);
 
-  it("keeps frequent Latin tokens and single characters", () => {
-    const result = prune(tokenizer, matrix, 2, 2);
+  it("keeps English and German tokens whatever their score, and fewer dimensions", () => {
+    const result = prune(tokenizer, matrix, 3, 2);
     expect(result.tokenizer.model.vocab.map(([token]) => token)).toEqual([
       "[UNK]",
       "▁car",
       "▁cat",
+      "▁rare",
       "x",
     ]);
-    expect(result.data.byteLength).toBe(4 * (4 + 2));
+    expect(result.data.byteLength).toBe(5 * (4 + 2));
   });
 
   it("embeds a text as the mean of its token vectors", async () => {
-    const { data, tokenizer: small } = prune(tokenizer, matrix, 2, 10);
+    const { data, tokenizer: small } = prune(tokenizer, matrix, 3, 2);
     const model = createStaticModel(small, data.buffer as ArrayBuffer, 2);
     const [car, both, nothing] = await model.embed(["Car", "car cat", "zzz"]);
     expect([...car!]).toEqual([1, 0]);
