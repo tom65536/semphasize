@@ -1,5 +1,5 @@
 import { readableBackground } from "./color";
-import { pieceKey, toPieces, type Piece, type Span } from "./layers";
+import { LEVELS, pieceKey, toPieces, type Piece, type Span } from "./layers";
 
 export const MARK_SELECTOR = "mark[data-sh-id]";
 const UI_SELECTOR = "[data-sh-ui]";
@@ -242,7 +242,11 @@ export class Highlighter {
     if (literal) mark.dataset.shProfile = literal.profileId;
     if (semantic) {
       mark.dataset.shSemanticProfile = semantic.profileId;
-      mark.style.setProperty("--sh-bg", readableBackground(color(semantic), textColor));
+      const level = semantic.level ?? LEVELS - 1;
+      mark.dataset.shLevel = String(level);
+      // The weakest level still has to be clearly visible.
+      const intensity = 0.3 + (0.7 * level) / (LEVELS - 1);
+      mark.style.setProperty("--sh-bg", readableBackground(color(semantic), textColor, intensity));
     }
     if (keyword) {
       if (this.keywordStyle.bold) mark.dataset.shBold = "";

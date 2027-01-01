@@ -6,3 +6,10 @@
 export function staticThreshold(value: number): number {
   return 0.25 + (value - 0.45) * (value > 0.45 ? 1 : 0.7);
 }
+
+/**
+ * Scores from which on a hit gets the full color: about the best related pairs
+ * of the model check.
+ */
+export const STATIC_FULL_SCORE = 0.6;
+export const PRECISE_FULL_SCORE = 0.7;

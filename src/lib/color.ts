@@ -23,19 +23,20 @@ export function contrast(a: Rgb, b: Rgb): number {
 
 /**
  * A tint of the profile color behind which the text of the page stays readable:
- * mixed towards white for dark text and towards black for light text until the
- * contrast reaches 4.5:1 (or as close as the text color allows).
+ * mixed towards white for dark text and towards black for light text. The
+ * strongest tint is the one with a contrast of at least 4.5:1 (or as close as
+ * the text color allows); `intensity` (0 to 1) weakens it, which only adds
+ * contrast.
  */
-export function readableBackground(profileColor: string, textColor: string): string {
+export function readableBackground(profileColor: string, textColor: string, intensity = 1): string {
   const base = parseColor(profileColor) ?? [255, 200, 0];
   const text = parseColor(textColor) ?? [0, 0, 0];
   const white: Rgb = [255, 255, 255];
   const black: Rgb = [0, 0, 0];
   const target = contrast(text, white) >= contrast(text, black) ? white : black;
-  let result = target;
-  for (let share = 0.4; share >= 0; share -= 0.05) {
-    result = base.map((value, i) => Math.round(value * share + target[i]! * (1 - share))) as Rgb;
-    if (contrast(text, result) >= 4.5) break;
-  }
-  return `rgb(${result.join(", ")})`;
+  const mix = (share: number): Rgb =>
+    base.map((value, i) => Math.round(value * share + target[i]! * (1 - share))) as Rgb;
+  let strongest = 0.55;
+  while (strongest > 0 && contrast(text, mix(strongest)) < 4.5) strongest -= 0.05;
+  return `rgb(${mix(Math.max(strongest, 0) * intensity).join(", ")})`;
 }

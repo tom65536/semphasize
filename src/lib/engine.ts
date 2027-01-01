@@ -15,6 +15,8 @@ export interface EngineOptions {
   removeModel(): Promise<void>;
   /** Profile thresholds are given on the scale of the precise model. */
   threshold?(value: number): number;
+  /** Score of this model from which on a hit gets the full color. */
+  fullScore: number;
 }
 
 /** Holds the only model instance and answers the requests of all tabs. */
@@ -103,8 +105,12 @@ export class Engine {
           const score = cosine(vector, this.phrases.get(phrase)!);
           if (score > best) [best, termId] = [score, i];
         });
-        if (best >= (this.options.threshold?.(profile.threshold) ?? profile.threshold)) {
-          matches.push({ chunkIndex, profileId: profile.id, termId, score: best });
+        const { threshold: map, fullScore } = this.options;
+        const threshold = map?.(profile.threshold) ?? profile.threshold;
+        if (best >= threshold) {
+          const range = Math.max(fullScore - threshold, 0.01);
+          const strength = Math.min((best - threshold) / range, 1);
+          matches.push({ chunkIndex, profileId: profile.id, termId, score: best, strength });
         }
       }
     });

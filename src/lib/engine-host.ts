@@ -4,7 +4,7 @@ import mjsUrl from "onnxruntime-web/ort-wasm-simd-threaded.mjs?url";
 import { MODEL, STATIC_MODEL } from "../models";
 import { browser } from "./compat";
 import { Engine, route } from "./engine";
-import { staticThreshold } from "./thresholds";
+import { PRECISE_FULL_SCORE, STATIC_FULL_SCORE, staticThreshold } from "./thresholds";
 import { loadModelFiles } from "./model-store";
 import { createModel } from "./onnx-model";
 import { createStaticModel } from "./static-model";
@@ -47,9 +47,11 @@ export function createEngine() {
     },
     removeModel: async () => undefined,
     threshold: staticThreshold,
+    fullScore: STATIC_FULL_SCORE,
   });
   const precise = new Engine({
     modelId: MODEL.id,
+    fullScore: PRECISE_FULL_SCORE,
     async load(onProgress) {
       const cache = await caches.open(CACHE_NAME);
       const data = await loadModelFiles(

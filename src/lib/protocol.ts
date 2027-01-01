@@ -12,6 +12,8 @@ export interface SemanticMatch {
   /** Index of the phrase that matched best. */
   termId: number;
   score: number;
+  /** How far the score is above the threshold, from 0 to 1. */
+  strength: number;
 }
 
 export type EngineRequest = {

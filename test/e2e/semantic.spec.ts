@@ -89,3 +89,17 @@ test("marks with static embeddings first and refines on request", async ({
   await expect(marks).toHaveText(["The new automobile is really very fast today."]);
   await expect(popup.locator("#refine-state")).toHaveText("Refined.");
 });
+
+test("colors stronger hits more intensely", async ({ context, worker }) => {
+  await setProfiles(worker, [semantic(["car"])]);
+  const page = await context.newPage();
+  await page.goto("http://127.0.0.1:4173/shades.html");
+
+  const strong = page.locator("#strong mark");
+  const weak = page.locator("#weak mark");
+  await expect(strong).toHaveAttribute("data-sh-level", "3");
+  await expect(weak).toHaveAttribute("data-sh-level", "0");
+  const color = (mark: typeof strong) =>
+    mark.evaluate((node) => getComputedStyle(node).backgroundColor);
+  expect(await color(strong)).not.toBe(await color(weak));
+});

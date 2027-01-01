@@ -1,5 +1,5 @@
 import { chunkText, type Chunk } from "../lib/embedder";
-import type { Span } from "../lib/layers";
+import { toLevel, type Span } from "../lib/layers";
 import type { Profile } from "../lib/profiles";
 import type { SearchReply, SemanticMatch, SemanticProfile } from "../lib/protocol";
 
@@ -98,6 +98,7 @@ export class SemanticSearch {
           profileId: match.profileId,
           term: this.profiles.find((p) => p.id === match.profileId)?.phrases[match.termId] ?? "",
           priority: this.priority.get(match.profileId) ?? 0,
+          level: toLevel(match.strength),
         }));
       });
     });

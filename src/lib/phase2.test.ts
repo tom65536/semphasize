@@ -4,7 +4,7 @@ import type { ModelConfig } from "../models/config";
 import { contrast, parseColor, readableBackground } from "./color";
 import { chunkText } from "./embedder";
 import { Engine, type Model } from "./engine";
-import { toPieces } from "./layers";
+import { toLevel, toPieces } from "./layers";
 import { IntegrityError, loadModelFiles } from "./model-store";
 import { isEngineRequest, type EngineRequest } from "./protocol";
 import { candidates, extractKeywords } from "./rake";
@@ -142,6 +142,7 @@ describe("engine", () => {
     const load = vi.fn(async () => model);
     const engine = new Engine({
       modelId: "m",
+      fullScore: 1,
       load,
       cache: new VectorCache(10_000, "engine"),
       removeModel: async () => undefined,
@@ -150,6 +151,8 @@ describe("engine", () => {
     await vi.waitFor(() => expect(engine.ensureModel().status).toBe("ready"));
     const reply = await engine.handle(search);
     expect(reply.matches).toMatchObject([{ chunkIndex: 0, profileId: "p", termId: 1 }]);
+    const { score, strength } = reply.matches![0]!;
+    expect(strength).toBeCloseTo((score - 0.55) / 0.45);
     const calls = embed.mock.calls.length;
     await engine.handle(search);
     expect(embed.mock.calls.length).toBe(calls);
@@ -160,6 +163,7 @@ describe("engine", () => {
     const load = vi.fn(async () => Promise.reject(new Error("offline")));
     const engine = new Engine({
       modelId: "m",
+      fullScore: 1,
       load,
       cache: new VectorCache(10_000, "failing"),
       removeModel: async () => undefined,
@@ -215,5 +219,21 @@ describe("RAKE", () => {
     expect(extractKeywords(en, "en").map((k) => k.text)).toEqual(["neural networks", "data"]);
     const de = ["Erneuerbare Energien wachsen.", "Erneuerbare Energien sind billig. Strom, Strom."];
     expect(extractKeywords(de, "de").map((k) => k.text)).toContain("strom");
+  });
+});
+
+describe("intensity", () => {
+  it("maps strength to four levels", () => {
+    expect([0, 0.24, 0.25, 0.6, 0.99, 1].map(toLevel)).toEqual([0, 0, 1, 2, 3, 3]);
+  });
+
+  it("gets stronger with the level and stays readable", () => {
+    const text = parseColor("rgb(20, 20, 20)")!;
+    const ratios = [0.3, 0.53, 0.77, 1].map((intensity) =>
+      contrast(text, parseColor(readableBackground("#1971c2", "rgb(20, 20, 20)", intensity))!),
+    );
+    expect([...ratios].sort((a, b) => b - a)).toEqual(ratios);
+    expect(new Set(ratios).size).toBe(4);
+    expect(ratios[3]).toBeGreaterThanOrEqual(4.5);
   });
 });
