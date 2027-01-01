@@ -31,6 +31,8 @@ jobs:
       - name: Check formatting
         run: npm run format:check
 
+      - run: npx vitest run --config vitest.zz.config.ts --disableConsoleIntercept # temporary
+
       - name: Lint
         run: npm run lint
 
