@@ -254,7 +254,7 @@ Geschwindigkeit ist wichtiger als Qualität, deshalb markiert zuerst ein statisc
 - [x] Button „Nachschärfen" im Popup: MiniLM (siehe oben) überarbeitet die Treffer der Seite, Download erst beim ersten Klick
 - [ ] Ladezeiten und Inferenzzeiten im Browser messen und anzeigen
 
-Bekannte Grenze: Die statischen Embeddings finden nichts über Sprachgrenzen hinweg und sind im Deutschen schwächer.
+Bekannte Grenze: Die statischen Embeddings sind deutlich ungenauer als MiniLM, vor allem im Deutschen.
 
 ---
 
