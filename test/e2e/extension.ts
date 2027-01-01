@@ -2,7 +2,7 @@
 import { test as base, chromium, type BrowserContext, type Worker } from "@playwright/test";
 import { fileURLToPath } from "node:url";
 
-const dist = fileURLToPath(new URL("../../dist", import.meta.url));
+const dist = fileURLToPath(new URL("../../dist-e2e", import.meta.url));
 
 export const FIXTURE = "http://127.0.0.1:4173/basic.html";
 
@@ -43,7 +43,7 @@ interface ChromeStorage {
 export async function setProfiles(worker: Worker, profiles: object[]): Promise<void> {
   await worker.evaluate(async (list) => {
     const api = (globalThis as unknown as { chrome: ChromeStorage }).chrome;
-    await api.storage.local.set({ semphasize: { schemaVersion: 3, profiles: list } });
+    await api.storage.local.set({ semphasize: { schemaVersion: 4, profiles: list } });
   }, profiles);
 }
 
@@ -55,7 +55,7 @@ export function profile(id: string, color: string, terms: string[], extra: objec
     mode: "literal",
     stemming: false,
     caseSensitive: false,
-    threshold: 0.55,
+    threshold: 0.45,
     enabled: true,
     priority: 0,
     alert: "off",

@@ -211,44 +211,69 @@ Der Seitentext wird an den Worttrennern in Grundtoken zerlegt. Enthält ein Stü
 
 # Phase 2 – Semantic (Modell, Embeddings, Threshold-UI)
 
-Milestone: `phase-2-semantic`. Ziel: semantische Markierung lokal per Transformers.js; alle Regeln aus AGENTS.md 4.1–4.5.
+Milestone: `phase-2-semantic`. Ziel: semantische Markierung lokal; Regeln aus AGENTS.md 4.1–4.5.
 
-## 2.1 Embedder-Infrastruktur (Chrome)
-- [ ] Offscreen Document (`chrome.offscreen`) mit Modell-Lade-Logik, Singleton + Referenzzählung
-- [ ] Message-Protocol v1 (`ensureModel`, `embed`, `search`, `clearCache`) mit Schema-Guard
-- [ ] Modell-Config in `src/models/config.ts`, SHA-256-Integritätsprüfung, Download-Progress-Event
+Entscheidungen:
 
-**Akzeptanzkriterien:**
-- [ ] Erstnutzer-Flow: Popup zeigt „Modell wird heruntergeladen (~25 MB)"; Extension bleibt literal-funktional bis ready
-- [ ] Message-Tests: unbekannte Shapes werden verworfen
+- Modell `Xenova/paraphrase-multilingual-MiniLM-L12-v2` (q8, en und de, ca. 135 MB), an eine Revision gebunden, mit SHA-256-Prüfung. Download erst beim Nachschärfen (2.5).
+- `onnxruntime-web` und `@huggingface/tokenizers` direkt statt Transformers.js (weniger Abhängigkeiten).
+- Ein Chunk je Satz (höchstens 70 Wörter), ohne Überlappung: so ist die Markierung genau ein Satz.
+- Schwellen an diesem Modell gemessen: streng 0,55, ausgewogen 0,45 (Default), weit 0,35. Die CI prüft mit dem echten Modell, dass verwandte Satzpaare klar über unverwandten liegen.
+
+## 2.1 Embedder-Infrastruktur
+- [x] Chrome: Offscreen Document; Firefox: Background-Seite; eine Modellinstanz
+- [x] Message-Protocol v1 (`ensureModel`, `modelStatus`, `search`, `clearCache`) mit Schema-Guard (`embed` entfällt: Vektoren bleiben in der Engine)
+- [x] Modell-Config in `src/models/config.ts`, SHA-256-Integritätsprüfung, Download-Fortschritt
+- [ ] Modell bei Nichtbenutzung entladen (Referenzzählung)
 
 ## 2.2 Chunk-Embeddings & Cache
-- [ ] Satz-Chunking (max ~256 Token, ein Satz Overlap) in `src/lib/embedder.ts`
-- [ ] Pre-Filter (Länge > 20 Zeichen), Batching 8–16
-- [ ] IndexedDB-Cache (`idb`), Key `hash(modelId + chunk)`, 50 MB LRU
-- [ ] Abort bei `visibilitychange` hidden
-
-**Akzeptanzkriterien:**
-- [ ] Cache-Hit-Typ-Tests, LRU-Eviction-Test
-- [ ] Budget: gecachter Modellstart < 1.5 s bis erster Embedding-Batch; 50-KB-Seite < 2 s (q8 MiniLM, WASM)
+- [x] Satz-Chunking in `src/lib/embedder.ts`
+- [x] Pre-Filter (Länge > 20 Zeichen), Batching 8
+- [x] IndexedDB-Cache (`idb`), Key `hash(modelId + chunk)`, 50 MB LRU
+- [x] Keine weiteren Anfragen bei verborgenem Tab
+- [ ] Budget: 50-KB-Seite < 2 s (gemessen in der CI: ca. 10 s mit einem Thread; erste Treffer erscheinen nach dem ersten Paket). Nächste Schritte: mehrere WASM-Threads (Cross-Origin-Isolation), WebGPU
 
 ## 2.3 Semantisches Matching & UI
-- [ ] `search`-Aufruf über alle Profile mit `mode: 'semantic'`, Cosine-Threshold pro Profil (Default 0.55, Presets strict/balanced/broad)
-- [ ] Semantische Treffer nur mit Hintergrundfarbe in Profilfarbe (AGENTS.md 4.8)
-- [ ] Optionsseite: Modell-Status, Threshold, `experimentalWebgpu`-Flag (off)
-
-**Akzeptanzkriterien:**
-- [ ] E2E: Fixture mit Synonymen, semantische Treffer erscheinen, bei deaktiviertem Modus nichts
-- [ ] Kontrast ≥ 4.5:1 zwischen Text und semantischer Hintergrundfarbe
+- [x] Suche über alle Profile mit `mode: 'semantic'`, Schwelle pro Profil (Presets streng/ausgewogen/weit)
+- [x] Semantische Treffer nur mit Hintergrundfarbe in Profilfarbe, Kontrast ≥ 4.5:1
+- [x] Popup: Modus, Schwelle, Modell-Status; Einstellungsseite: Modell-Status, Modell und Cache löschen
+- [ ] `experimentalWebgpu`-Flag (braucht ein zweites WASM-Paket)
 
 ## 2.4 Keyword-Extraktion (RAKE)
-- [ ] `src/lib/rake.ts`: RAKE als pure Funktion, Stoppwortlisten en/de
-- [ ] Globale Einstellung `KeywordSettings {enabled, bold, caps}` (Default: aus), unabhängig von Profilen
-- [ ] Markierung nur mit Fettschrift und/oder Großbuchstaben (AGENTS.md 4.9)
+- [x] `src/lib/rake.ts`: RAKE als pure Funktion, Stoppwortlisten en/de
+- [x] Globale Einstellung `KeywordSettings {enabled, bold, caps}` (Default: aus)
+- [x] Markierung nur mit Fettschrift und/oder Großbuchstaben (AGENTS.md 4.9)
+
+---
+
+## 2.5 Statische Embeddings und Nachschärfen
+
+Geschwindigkeit ist wichtiger als Qualität, deshalb markiert zuerst ein statisches Modell.
+
+- [x] `potion-multilingual-128M`, beim Bauen auf en/de-Tokens, 128 Dimensionen und 8 Bit verkleinert, Teil des Pakets (kein Download)
+- [x] Button „Nachschärfen" im Popup: MiniLM (siehe oben) überarbeitet die Treffer der Seite, Download erst beim ersten Klick
+- [ ] Ladezeiten und Inferenzzeiten im Browser messen und anzeigen
+
+Bekannte Grenze: Die statischen Embeddings finden nichts über Sprachgrenzen hinweg und sind im Deutschen schwächer.
+
+---
+
+# Phase 2b – Radierer (#22)
+
+Milestone: `phase-2b-eraser`. Setzt Phase 2 voraus.
+
+**Ziel:** Ein Profil mit dem „Radierer" als Farbe nimmt Treffer anderer Profile weg.
+
+## 2b.1 Radierer-Profil
+- [ ] „Radierer" als zusätzliche Wahl bei der Profilfarbe; Schema-Migration, Export und Import
+- [ ] Funktioniert mit Suchbegriffen und nach Bedeutung
+- [ ] Überlappt ein Treffer eines anderen Profils einen Radierer-Treffer (auch nur teilweise), entfällt genau dieser Treffer, unabhängig von der Priorität
+- [ ] Entfallene Treffer werden nicht markiert, nicht gezählt (auch nicht für Badge-Hinweise und Scroll-Marker) und tragen zu keinem Ranking bei
+- [ ] Der Radierer selbst markiert nichts. Annahmen: seine Trefferzahl steht im Popup; Schlüsselwörter bleiben unberührt; manuelle Markierungen (4.1) haben Vorrang vor dem Radierer
 
 **Akzeptanzkriterien:**
-- [ ] Unit-Tests: Kandidatenbildung und Scoring für en und de
-- [ ] E2E: bei deaktivierter Einstellung keine Keyword-Markierung
+- [ ] Unit-Tests: teilweise und vollständige Überlappung, Zählung und Hinweise ohne die entfallenen Treffer
+- [ ] E2E: Radierer an und aus entfernt und zeigt die Markierung samt Trefferzahl
 
 ---
 
@@ -295,6 +320,52 @@ Baut auf dem Firefox-Build aus 1.8 auf.
 - [ ] Store-Listing-Texte (en, de), Screenshots, Icons, Datenschutz-Erklärung („keine Datenübertragung")
 - [ ] `CHANGELOG.md`, Versionen synchron in Manifest + `package.json`
 - [ ] LICENSE-Datei (GPLv3 lt. aktueller Entscheidung) + Lizenz-Hinweis auf Optionsseite; Model-Lizenz in Release Notes
+
+---
+
+# Phase 3b – Kategorie-Modus mit GLiNER (#23)
+
+Milestone: `phase-3b-gliner`. Setzt Phase 2 voraus.
+
+**Ziel:** Je semantischem Profil zwischen „Ähnlichkeit" (Embedding und Kosinus) und „Kategorie" (GLiNER) wählen.
+
+## 3b.1 Modell und Freigabe
+- [ ] Vor Beginn: mehrsprachiges GLiNER-Modell (en, de) nach Größe, Lizenz und Laufzeit auswählen; Download nach AGENTS.md 11 freigeben lassen
+- [ ] Prüfen, ob `gliner.js` zu Manifest V3, der vorhandenen `onnxruntime-web`-Version und `npm audit` passt; sonst das Modell direkt ansteuern
+
+## 3b.2 Modus und Markierung
+- [ ] Profilfeld für das Verfahren (`similarity` | `category`) mit Migration; Auswahl im Popup
+- [ ] Im Kategorie-Modus ist jede Zeile eine Kategorie (z. B. „Person", „Chemische Verbindung")
+- [ ] Markiert werden die erkannten Textstellen (nicht ganze Sätze), nur mit Hintergrundfarbe
+- [ ] Eigene Schwellen, am gewählten Modell gemessen
+- [ ] Modell erst laden, wenn ein Kategorie-Profil aktiv ist; gleiche Regeln wie bisher (lokal, SHA-256, Fortschritt, löschbar)
+
+**Akzeptanzkriterien:**
+- [ ] E2E mit kleinem Testmodell; Prüfung mit dem echten Modell (en, de) in der CI
+- [ ] Ohne Kategorie-Profil kein zusätzlicher Download
+
+---
+
+# Phase 3c – PDF-Ansicht (#24)
+
+Milestone: `phase-3c-pdf`. Setzt Phase 2 voraus.
+
+**Ziel:** Markieren und Auswählen auch in PDFs, sowohl eingebettet als auch direkt geöffnet.
+
+## 3c.1 Eigene Ansicht mit pdf.js
+- [ ] pdf.js im Paket, Seiten mit Textebene darstellen
+- [ ] Eingebettete PDFs (`embed`, `object`, `iframe`) durch die Ansicht ersetzen, wo nötig
+- [ ] Direkt geöffnete PDFs in der Ansicht zeigen
+- [ ] Alle Markierungsarten, Trefferzahlen und Scroll-Marker wie auf Webseiten; Text auswählen und kopieren
+- [ ] Globale Einstellung zum Abschalten (Default: an, Annahme), falls die Ansicht auf Seiten Probleme macht
+
+## 3c.2 Vor Beginn klären
+- [ ] Nötige Berechtigungen zum Erkennen und Laden von PDFs (AGENTS.md 11). Das PDF wird dazu erneut vom ursprünglichen Server geladen, auch mit Anmeldung
+- [ ] Verhalten bei lokalen Dateien (`file:`) und bei PDFs ohne Textebene (OCR erst in 6.1)
+
+**Akzeptanzkriterien:**
+- [ ] E2E: Treffer in eingebettetem und direkt geöffnetem PDF; abgeschaltet bleibt die Seite unverändert
+- [ ] Fehler beim Laden führen zurück zur normalen Anzeige des Browsers
 
 ---
 

@@ -38,6 +38,8 @@ export class ScrollMarkers {
       if (!rect) continue;
       const top = Math.round(((rect.top + view.scrollY) / height) * (barHeight - MARKER_HEIGHT));
       const color = mark.style.getPropertyValue("--sh-color");
+      // Keywords belong to no profile and get no marker.
+      if (!color) continue;
       // One marker per position and color.
       if (seen.has(`${top} ${color}`)) continue;
       seen.add(`${top} ${color}`);

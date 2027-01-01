@@ -8,6 +8,7 @@ import {
   seedIfEmpty,
   STORAGE_KEY,
   type StorageArea,
+  saveKeywords,
 } from "./storage";
 
 function memoryArea(initial: Record<string, unknown> = {}): StorageArea {
@@ -54,7 +55,7 @@ describe("storage", () => {
 
   it("migrates unversioned data", () => {
     expect(migrate([a]).profiles).toHaveLength(1);
-    expect(migrate([a]).schemaVersion).toBe(3);
+    expect(migrate([a]).schemaVersion).toBe(4);
     expect(
       migrate({ schemaVersion: 2, profiles: [{ ...a, terms: ["C++"] }] }).profiles[0]?.terms,
     ).toEqual(["/C\\+\\+/"]);
@@ -86,5 +87,19 @@ describe("storage", () => {
     await saveProfiles(area, []);
     await seedIfEmpty(area);
     expect((await loadData(area)).profiles).toEqual([]);
+  });
+});
+
+describe("keyword settings", () => {
+  it("are off after an upgrade and survive saving profiles", async () => {
+    expect(migrate({ schemaVersion: 3, profiles: [] }).keywords.enabled).toBe(false);
+    let stored: Record<string, unknown> = {};
+    const area = {
+      get: async () => stored,
+      set: async (items: Record<string, unknown>) => void (stored = { ...stored, ...items }),
+    };
+    await saveKeywords(area, { enabled: true, bold: false, caps: true });
+    await saveProfiles(area, []);
+    expect((await loadData(area)).keywords).toEqual({ enabled: true, bold: false, caps: true });
   });
 });

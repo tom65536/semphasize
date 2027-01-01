@@ -19,7 +19,7 @@ describe("import and export", () => {
       "no json",
       "[]",
       file({ format: "other" }),
-      file({ schemaVersion: 4 }),
+      file({ schemaVersion: 5 }),
       file({ profiles: [profiles[0], {}] }),
       file({ profiles: [profiles[0], profiles[0]] }),
     ]) {

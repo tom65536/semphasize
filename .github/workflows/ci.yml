@@ -40,6 +40,12 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Cache the static model
+        uses: actions/cache@v4
+        with:
+          path: public/model
+          key: static-model-${{ hashFiles('scripts/static-model.mjs', 'scripts/prune.mjs') }}
+
       - name: Build extension
         run: npm run build
 
@@ -48,6 +54,9 @@ jobs:
 
       - name: End-to-end tests
         run: npm run test:e2e
+
+      - name: Check the real models
+        run: npx vitest run --config vitest.smoke.config.ts --disableConsoleIntercept
 
       - name: Upload extension build
         uses: actions/upload-artifact@v4
