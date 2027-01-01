@@ -250,11 +250,11 @@ Entscheidungen:
 
 Geschwindigkeit ist wichtiger als Qualität, deshalb markiert zuerst ein statisches Modell.
 
-- [x] `potion-multilingual-128M`, beim Bauen auf en/de-Tokens, 128 Dimensionen und 8 Bit verkleinert, Teil des Pakets (kein Download)
+- [x] `potion-multilingual-128M`, beim Bauen auf en/de-Tokens, 256 Dimensionen und 8 Bit verkleinert, Teil des Pakets (kein Download)
 - [x] Button „Nachschärfen" im Popup: MiniLM (siehe oben) überarbeitet die Treffer der Seite, Download erst beim ersten Klick
 - [ ] Ladezeiten und Inferenzzeiten im Browser messen und anzeigen
 
-Bekannte Grenze: Die statischen Embeddings finden nichts über Sprachgrenzen hinweg und sind im Deutschen schwächer.
+Bekannte Grenze: Die statischen Embeddings sind deutlich ungenauer als MiniLM, vor allem im Deutschen.
 
 ---
 

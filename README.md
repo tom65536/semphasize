@@ -9,7 +9,7 @@ Highlights several search profiles at once. A profile works in one of two modes:
   get a colored background. Static word embeddings
   ([potion-multilingual-128M](https://huggingface.co/minishlab/potion-multilingual-128M), MIT),
   cut down to English and German, are part of the extension and mark a page at once.
-  They are rough: they do not match across languages. The button **Refine** in the popup
+  They are rough, especially for German. The button **Refine** in the popup
   checks the page again with a more accurate model (MiniLM), which is downloaded once
   (about 135 MB, from huggingface.co) on first use.
 

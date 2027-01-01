@@ -96,7 +96,7 @@ Validate all messages with a small schema guard (hand-written or Zod); fail clos
 ### 4.4 Semantic matching rules
 
 - Embedding cost scales with page size: only embed a chunk if the page has ≥ 1 active semantic term AND the chunk passed a cheap pre-filter (e.g. length > 20 chars).
-- Profile thresholds are on the scale of the transformer model: default **0.45**, range 0.3–0.9, presets strict 0.55 / balanced 0.45 / broad 0.35. The static embeddings map them to their own scale (`src/lib/thresholds.ts`: 0.4 / 0.25 / 0.18). Re-measure both when a model changes (`test/model-smoke.test.ts`).
+- Profile thresholds are on the scale of the transformer model: default **0.45**, range 0.3–0.9, presets strict 0.55 / balanced 0.45 / broad 0.35. The static embeddings map them to their own scale (`src/lib/thresholds.ts`: 0.35 / 0.25 / 0.18). Re-measure both when a model changes (`test/model-smoke.test.ts`).
 - Show semantic highlights with a background color only (see 4.8), so users can tell them apart from term matches.
 - Cache chunk embeddings of the transformer model in IndexedDB keyed by `hash(modelId + chunk)`. Cap cache at ~50 MB, LRU eviction. Static embeddings are cheaper to compute than to look up.
 - Batch embedding requests (batch size 8–16) to amortize session overhead.
@@ -118,7 +118,7 @@ Validate all messages with a small schema guard (hand-written or Zod); fail clos
 
 | Purpose | Model | Where it comes from |
 |---|---|---|
-| First marks | `minishlab/potion-multilingual-128M` (static, MIT), cut to English and German tokens, 128 dimensions, 8 bit | built by `scripts/static-model.mjs`, part of the extension package |
+| First marks | `minishlab/potion-multilingual-128M` (static, MIT), cut to English and German tokens, 256 dimensions, 8 bit | built by `scripts/static-model.mjs`, part of the extension package |
 | Refine | `Xenova/paraphrase-multilingual-MiniLM-L12-v2` (q8, about 135 MB) | downloaded when the user first clicks "Refine" |
 
 - Every download is pinned to a revision and verified with SHA-256 before first use: at build time in the script, at runtime with the values in `src/models/config.ts`.
