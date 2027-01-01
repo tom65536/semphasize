@@ -1,10 +1,10 @@
 # AGENTS.md
 
-Agent instructions for developing **Semphasizer**, a Firefox (MV2/MV3 hybrid) and Chrome (MV3) browser extension that highlights terms on web pages, extended with local semantic search via an ONNX.js model (onnxruntime-web / Transformers.js).
+Agent instructions for developing **Semphasizer**, a Firefox (MV2/MV3 hybrid) and Chrome (MV3) browser extension that highlights terms on web pages, extended with local semantic search via static word embeddings and, on request, a sentence-transformer model (onnxruntime-web).
 
 ## 1. Project Overview
 
-Core behavior modeled on **HighlightThis**: user-defined highlight word lists are matched against page text and wrapped in colored `<mark>` elements. Semantic mode extends this: instead of (or in addition to) literal matching, terms are embedded with a small local sentence-transformer model and any text chunk whose embedding is close to a term is highlighted.
+Core behavior modeled on **HighlightThis**: user-defined highlight word lists are matched against page text and wrapped in colored `<mark>` elements. Semantic mode extends this: instead of (or in addition to) literal matching, terms are embedded with a local model and any text chunk whose embedding is close to a term is highlighted. Speed matters more than quality: static embeddings mark the page first, and the user can refine the hits with the slower transformer model (section 4.7).
 
 Product-critical features (keep these first-class in the architecture):
 
@@ -22,8 +22,8 @@ Hard requirements:
 
 - TypeScript (strict mode), ES2022 target.
 - Build: Vite + `@crxjs/vite-plugin` (Chrome) and a web-ext compatible output for Firefox.
-- Inference: `@huggingface/transformers` (Transformers.js, which wraps onnxruntime-web). Model: a small MiniLM variant, e.g. `Xenova/all-MiniLM-L6-v2` (384-dim), quantized (q8) by default.
-- Vector similarity: cosine similarity computed in the content script over chunk embeddings.
+- Inference: static embeddings in plain TypeScript; the transformer model with `onnxruntime-web` (WASM) and `@huggingface/tokenizers`, without Transformers.js. Models: section 4.7.
+- Vector similarity: cosine similarity computed in the engine that holds the model; vectors never leave it.
 - Persistence: `browser.storage.local` for profiles, settings, and a local vector cache (IndexedDB via `idb` for embeddings).
 - Testing: Vitest for units, Playwright with Chromium + Firefox for E2E against fixture pages.
 
@@ -33,7 +33,7 @@ Hard requirements:
 src/
   background/       # service worker (Chrome MV3) / event page (Firefox)
   content/          # content scripts: DOM scanner, highlighter, embedder bridge
-  offscreen/        # Chrome offscreen document hosting the model (MV3 has no DOM in SW)
+  offscreen/        # Chrome offscreen document hosting the models (MV3 has no DOM in SW)
   popup/            # popup UI: profiles, colors, toggles, SERP query suggestion
   options/          # options page: model management, semantic settings, exclusion rules
   sidebar/          # side panel (Chrome) / sidebar_action (Firefox): relevant snippets per profile
@@ -44,11 +44,20 @@ src/
     profiles.ts     # Profile entity, priority-based conflict resolution
     serp.ts         # SERP engine table, query extraction from URL params
     ranking.ts      # Manifold Ranking over chunk similarity graph (pure, DOM-free)
-    embedder.ts     # model load, chunking, embedding, cache
+    embedder.ts     # sentence chunking
+    engine.ts       # holds a model, answers requests, routes fast / precise
+    engine-host.ts  # builds the static and the transformer engine
+    static-model.ts # static embeddings
+    onnx-model.ts   # transformer model in onnxruntime-web
+    model-store.ts  # download and integrity check
+    vector-cache.ts # embeddings in IndexedDB (LRU)
+    thresholds.ts   # score scale of the static embeddings
+    layers.ts       # combines literal, semantic and keyword marks
     similarity.ts   # cosine similarity, top-k, k-NN graph construction
     storage.ts      # storage wrapper (browser.* / chrome.* compat)
     compat.ts       # WebExtension API normalization
-  models/           # model config + download logic (never commit model weights)
+  models/           # model config (never commit model weights)
+scripts/            # builds the static model into public/model/ (not committed)
 test/
   fixtures/         # static HTML pages for E2E
 ```
@@ -57,37 +66,39 @@ test/
 
 ### 4.1 Where inference runs
 
-- **Firefox (MV2/MV3):** run Transformers.js directly in the content script's extension context or in a background event page with DOM access. Prefer a single shared worker to avoid one model instance per tab.
-- **Chrome MV3:** service workers have no DOM and unreliable WASM lifecycle. Host inference in an **offscreen document** (`chrome.offscreen`), communicating via message passing. Keep this behind the `compat.ts` abstraction so Firefox uses a shared worker instead.
-- Never load the model in more than one place at a time. Implement `getEmbedder()` as a singleton with reference counting.
+- **Firefox:** in the background page.
+- **Chrome MV3:** service workers have no DOM and unreliable WASM lifecycle. Host inference in an **offscreen document** (`chrome.offscreen`), communicating via message passing through the service worker.
+- Never load a model in more than one place at a time: one engine per model, shared by all tabs. Unloading unused models (reference counting) is still open.
 
 ### 4.2 Content script protocol
 
-Messages (JSON, versioned with `protocolVersion: 1`):
+Messages (JSON, versioned with `protocolVersion: 1`). Engine requests carry `target: 'background'|'offscreen'` and an optional `precise: true` for the transformer model instead of the static embeddings:
 
-- `{type:'ensureModel'}` → loads model, replies `{status:'ready'|'downloading'|'error'}`.
-- `{type:'embed', chunks: string[]}` → `{vectors: Float32Array[] (transferable)}`.
-- `{type:'search', profiles: Profile[], chunks: string[]}` → `{matches: {chunkIndex, profileId, termId, score}[]}` (one pass for all profiles, batched).
-- `{type:'rank', chunks: string[], matches: [...], topK: number}` → `{snippets: {chunkIndex, profileId, score}[]}` (Manifold Ranking, runs where the embeddings live).
-- `{type:'clearCache'}`.
+- `{type:'ensureModel'}` → starts loading, replies `{status:'idle'|'downloading'|'ready'|'error'}`.
+- `{type:'modelStatus'}` → the same reply without starting anything.
+- `{type:'search', profiles: {id, phrases, threshold}[], chunks: string[]}` (at most 256 chunks) → `{status, matches?: {chunkIndex, profileId, termId, score}[]}` (one pass for all profiles, batched).
+- `{type:'rank', chunks: string[], matches: [...], topK: number}` → `{snippets: {chunkIndex, profileId, score}[]}` (phase 3, Manifold Ranking, runs where the embeddings live).
+- `{type:'clearCache'}` → deletes the downloaded model and the cached embeddings.
+
+Popup → content script: `getStats`, `refine`. Content script → background: `badge`.
 
 Validate all messages with a small schema guard (hand-written or Zod); fail closed on unknown shapes.
 
 ### 4.3 Highlighting pipeline (content script)
 
 1. On load (and on `MutationObserver` / SPA route change): collect text nodes with a `TreeWalker` (skip `script`, `style`, `noscript`, `textarea`, already-highlighted nodes, and elements matching user exclusion selectors like `contenteditable`).
-2. Segment into chunks: whole sentences where possible (split on sentence boundaries, max ~256 tokens, overlap one sentence).
+2. Segment into chunks: one chunk per sentence without overlap, so that a mark is exactly one sentence; very long sentences are split between words (at most 70 words).
 3. Literal query pass first (section 4.10); semantic pass second, only for enabled terms. Run **all active profiles in one scan**: collect matches for every enabled profile, then resolve overlapping matches by profile priority. Queries are evaluated over the whole document, because sentence, paragraph and NOT operators can change hits far from a changed node: every rescan covers the document, tokens are cached per block, and only differing marks are updated.
-4. Apply highlights with `<mark data-sh-id="..." data-sh-term="..." data-sh-profile="..." data-sh-kind="literal|semantic">` (extracted keywords: see 4.9) styled with the profile's color (CSS custom properties, one class per profile). Never use `innerHTML` on untrusted text; build nodes with `document.createTextNode`.
+4. Apply highlights with `<mark data-sh-id="..." data-sh-term="..." data-sh-profile="..." data-sh-kind="literal semantic keyword">` (`data-sh-kind` lists every layer of the mark; semantic hits add `data-sh-semantic-profile`) styled with the profile's color (CSS custom properties). Never use `innerHTML` on untrusted text; build nodes with `document.createTextNode`.
 5. `document.title`, `INPUT`, and `TEXTAREA` values are excluded from highlighting but included in page-embedding scope where cheap.
 6. Debounce re-scans (500 ms) and cap nodes scanned per mutation burst to keep Jank low; yield to the event loop every ~4 ms of work.
 
 ### 4.4 Semantic matching rules
 
 - Embedding cost scales with page size: only embed a chunk if the page has ≥ 1 active semantic term AND the chunk passed a cheap pre-filter (e.g. length > 20 chars).
-- Cosine threshold default **0.55** for MiniLM-class models, user-adjustable per list (0.3–0.9), with a "strict / balanced / broad" preset.
+- Profile thresholds are on the scale of the transformer model: default **0.45**, range 0.3–0.9, presets strict 0.55 / balanced 0.45 / broad 0.35. The static embeddings map them to their own scale (`src/lib/thresholds.ts`: 0.4 / 0.25 / 0.18). Re-measure both when a model changes (`test/model-smoke.test.ts`).
 - Show semantic highlights with a background color only (see 4.8), so users can tell them apart from term matches.
-- Cache chunk embeddings in IndexedDB keyed by `hash(modelId + chunk)`. Cap cache at ~50 MB, LRU eviction.
+- Cache chunk embeddings of the transformer model in IndexedDB keyed by `hash(modelId + chunk)`. Cap cache at ~50 MB, LRU eviction. Static embeddings are cheaper to compute than to look up.
 - Batch embedding requests (batch size 8–16) to amortize session overhead.
 
 ### 4.5 Manifold Ranking for the snippets sidebar
@@ -105,9 +116,16 @@ Validate all messages with a small schema guard (hand-written or Zod); fail clos
 
 ### 4.7 Model management
 
-- Model files live in the extension's origin under `models/` if bundled; otherwise fetched from a pinned URL recorded in `src/models/config.ts` with an integrity check (SHA-256 of each onnx file, verified before first use).
-- Download progress is reported to the options page; the extension stays fully functional in literal-only mode until the model is ready.
-- ONNX Runtime: WASM backend only (no WebGL/WebGPU by default; WebGPU behind a `settings.experimentalWebgpu` flag, off by default).
+| Purpose | Model | Where it comes from |
+|---|---|---|
+| First marks | `minishlab/potion-multilingual-128M` (static, MIT), cut to English and German tokens, 128 dimensions, 8 bit | built by `scripts/static-model.mjs`, part of the extension package |
+| Refine | `Xenova/paraphrase-multilingual-MiniLM-L12-v2` (q8, about 135 MB) | downloaded when the user first clicks "Refine" |
+
+- Every download is pinned to a revision and verified with SHA-256 before first use: at build time in the script, at runtime with the values in `src/models/config.ts`.
+- Do not select tokens of the static model by their score when cutting it: frequent words were added with low scores.
+- The extension stays fully functional without the downloaded model; download progress and errors are shown.
+- ONNX Runtime: WASM backend only, runtime files from the package (WebGPU behind a `settings.experimentalWebgpu` flag, off by default; not implemented).
+- The end-to-end tests use tiny generated models (`test/make_test_model.py`).
 - Never log user page text or terms; errors report only message + stack.
 
 ### 4.8 Highlight styles
@@ -127,7 +145,7 @@ Validate all messages with a small schema guard (hand-written or Zod); fail clos
 - Keywords are extracted from the page text with RAKE (Rapid Automatic Keyword Extraction), locally, as a pure, DOM-free function in `src/lib/rake.ts`.
 - It is not part of a search profile. It is a global setting: `KeywordSettings {enabled, bold, caps}`, disabled by default.
 - RAKE needs a stop word list per language (en, de initially).
-- Keyword marks use `data-sh-kind="keyword"` and carry no profile attributes.
+- Keyword marks have the kind `keyword` in `data-sh-kind` and carry no profile attributes of their own.
 
 ### 4.10 Query syntax
 
@@ -142,8 +160,8 @@ The reference for syntax and tokenization is phase 1b in `docs/plan/PLAN.md` (fr
 
 - Use `browser.*` namespaced APIs via `compat.ts`; use `webextension-polyfill` only if needed, never raw `chrome.*` in shared code.
 - MV3 differences to handle explicitly: service worker lifetime (no long-running state; rehydrate from storage), `offscreen` document for inference, `host_permissions` opt-in on Firefox install.
-- Firefox review requirements (AMO): no remote code execution. This means **the ONNX runtime and model weights must be bundled with the extension package**, not fetched from a CDN at runtime. If weights are too large to bundle, they must be part of the signed package; document any exception and get explicit user consent before fetching.
-- Manifest: `content_scripts` run at `document_idle`; permissions limited to `storage`, `activeTab` (plus `scripting` for programmatic injection); the highlighting content script matches `<all_urls>` (approved 2026-12-30), used only to read and highlight page text locally; `sidePanel` (Chrome) / `sidebar_action` (Firefox) for the snippets sidebar; `host_permissions` for SERP hosts limited to query-parameter reading, declared as optional where possible; optional `offscreen` for Chrome build only via separate manifest logic in the build.
+- Firefox review requirements (AMO): no remote code execution. The ONNX runtime and the static model **are bundled with the extension package**. Documented exception: the weights of the transformer model (data, no code) are too large for the package and are fetched only after the user clicks "Refine", with the size stated next to the button. Check this against the AMO rules before publishing.
+- Manifest: `content_scripts` run at `document_idle`; permissions limited to `storage`, `activeTab` (plus `scripting` for programmatic injection); the highlighting content script matches `<all_urls>` (approved 2026-12-30), used only to read and highlight page text locally; `sidePanel` (Chrome) / `sidebar_action` (Firefox) for the snippets sidebar; `host_permissions` for SERP hosts limited to query-parameter reading, declared as optional where possible; `offscreen` for the Chrome build only, via separate manifest logic in the build; the content security policy of extension pages allows `'wasm-unsafe-eval'` for the ONNX runtime.
 
 ## 6. Coding Standards
 
@@ -159,7 +177,8 @@ The reference for syntax and tokenization is phase 1b in `docs/plan/PLAN.md` (fr
 
 - First highlight on a ~50 KB text page: < 300 ms literal-only.
 - Model load (cached): < 1.5 s to first embedding batch.
-- Semantic pass on 50 KB page: < 2 s on a mid-range laptop (q8 MiniLM, WASM, 4 threads).
+- Semantic pass on 50 KB page with static embeddings: < 2 s on a mid-range laptop.
+- Refining a 50 KB page (q8 MiniLM, WASM): target < 2 s with 4 threads, not met yet (one thread, about 10 s in CI); results must appear batch by batch.
 - Idle CPU after scan completes: ~0%. Cancel/abort in-flight embedding when the tab is hidden (`visibilitychange`).
 
 ## 8. Testing
@@ -186,7 +205,7 @@ The reference for syntax and tokenization is phase 1b in `docs/plan/PLAN.md` (fr
 
 - Adding new permissions, host permission patterns, or SERP engine hosts.
 - Changing the model, quantization, or adding a remote fetch of model weights.
-- Any change to data collection or network egress (currently: none besides optional model download).
+- Any change to data collection or network egress (currently: none besides the model download from huggingface.co on "Refine").
 - Publishing to AMO / Chrome Web Store.
 - Modifying AGENTS.md
 
