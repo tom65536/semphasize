@@ -21,6 +21,7 @@ let profiles: Profile[] = [];
 let saving = Promise.resolve();
 let statsTimer: ReturnType<typeof setTimeout> | undefined;
 let stopWatching: (() => void) | undefined;
+let pollTimer: ReturnType<typeof setTimeout> | undefined;
 const modelStatus = element("p", { id: "model", role: "status" });
 
 /** Thresholds of the cosine similarity: a higher value marks less. */
@@ -93,16 +94,52 @@ function showProblems(list: HTMLElement, text: string): void {
   list.replaceChildren(...items);
 }
 
-/** A semantic profile starts the download of the model. */
-function showModel(): void {
-  const needed = profiles.some(
+const refineButton = element("button", { type: "button", id: "refine" });
+const refineState = element("span", { id: "refine-state", role: "status" });
+const refineRow = element("div", { className: "row", id: "refine-row" }, refineButton, refineState);
+
+const needsModel = (): boolean =>
+  profiles.some(
     (profile) => profile.enabled && profile.mode === "semantic" && profile.terms.length > 0,
   );
-  if (needed === !!stopWatching) return;
-  stopWatching?.();
-  stopWatching = needed ? watchModel(modelStatus, true) : undefined;
-  modelStatus.hidden = !needed;
+
+/** Refining is offered where hits by meaning exist. */
+function showModel(): void {
+  refineRow.hidden = !needsModel();
+  if (!needsModel()) stopModel();
 }
+
+function stopModel(): void {
+  stopWatching?.();
+  stopWatching = undefined;
+  modelStatus.hidden = true;
+}
+
+/** Shows how far the page is, including the download on first use. */
+function showRefine(state: Stats["refine"]): void {
+  refineButton.disabled = state === "running" || state === "done";
+  refineState.textContent = state === "off" ? t("refineHint") : t(`refine_${state}`);
+  if (state === "off" || state === "done") stopModel();
+  else if (!stopWatching) {
+    modelStatus.hidden = false;
+    stopWatching = watchModel(modelStatus, false);
+  }
+  clearTimeout(pollTimer);
+  if (state === "running") pollTimer = setTimeout(() => void showStats(), 1000);
+}
+
+async function tabMessage(type: "getStats" | "refine"): Promise<Stats> {
+  const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+  return (await browser.tabs.sendMessage(tab!.id!, { protocolVersion: 1, type })) as Stats;
+}
+
+refineButton.textContent = t("refine");
+refineButton.addEventListener("click", () => {
+  refineButton.disabled = true;
+  void tabMessage("refine")
+    .then(() => showStats())
+    .catch(() => showRefine("failed"));
+});
 
 function modeSelect(profile: Profile): Node {
   const select = element(
@@ -238,6 +275,7 @@ function add(): void {
 function render(): void {
   app.replaceChildren(
     element("h1", {}, t("profiles")),
+    refineRow,
     modelStatus,
     element("ol", {}, ...profiles.map(item)),
     element(
@@ -254,14 +292,11 @@ function render(): void {
 async function showStats(): Promise<void> {
   let stats: Stats | undefined;
   try {
-    const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
-    stats = (await browser.tabs.sendMessage(tab!.id!, {
-      protocolVersion: 1,
-      type: "getStats",
-    })) as Stats;
+    stats = await tabMessage("getStats");
   } catch {
     // Browser pages have no content script.
   }
+  showRefine(stats?.refine ?? "off");
   for (const node of app.querySelectorAll<HTMLElement>(".hits")) {
     const count = stats?.counts[node.dataset.profile ?? ""];
     node.textContent = count === undefined ? t("hitsUnavailable") : t("hits", count);

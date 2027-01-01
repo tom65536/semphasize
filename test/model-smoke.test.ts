@@ -8,8 +8,9 @@ import { expect, it } from "vitest";
 import { chunkText } from "../src/lib/embedder";
 import { loadModelFiles } from "../src/lib/model-store";
 import { createModel } from "../src/lib/onnx-model";
+import { createStaticModel } from "../src/lib/static-model";
 import { cosine } from "../src/lib/similarity";
-import { MULTILINGUAL } from "../src/models/config";
+import { MULTILINGUAL, STATIC } from "../src/models/config";
 
 /** [phrase of a profile, sentence, should it be marked?] */
 const PAIRS: [string, string, boolean][] = [
@@ -23,6 +24,22 @@ const PAIRS: [string, string, boolean][] = [
   ["climate change", "The bank raised its interest rates again.", false],
   ["Klimawandel", "Er hat gestern einen Kuchen gebacken.", false],
   ["Auto", "Die Sitzung wurde auf Freitag verschoben.", false],
+  ["solar energy", "Photovoltaic panels turn sunlight into electricity.", true],
+  ["Datenschutz", "Die Firma speichert persönliche Angaben ihrer Kunden.", true],
+  ["heart disease", "Doctors warn that high blood pressure damages the heart.", true],
+  ["Wohnungsnot", "In den Städten fehlen bezahlbare Wohnungen.", true],
+  ["artificial intelligence", "Neural networks learn to recognize images.", true],
+  ["Fußball", "Die Mannschaft gewann das Spiel mit drei Toren.", true],
+  ["election", "Voters will choose a new parliament in May.", true],
+  ["Inflation", "Die Preise für Lebensmittel steigen immer weiter.", true],
+  ["solar energy", "He sent the letter to the wrong address.", false],
+  ["Datenschutz", "Der Hund schläft unter dem Küchentisch.", false],
+  ["heart disease", "The museum opens at ten in the morning.", false],
+  ["Wohnungsnot", "Das Orchester probt für das Konzert.", false],
+  ["artificial intelligence", "The soup needs a little more salt.", false],
+  ["Fußball", "Die Rechnung ist bis Monatsende zu bezahlen.", false],
+  ["election", "Water boils at one hundred degrees.", false],
+  ["Inflation", "Wir wandern am Wochenende in den Bergen.", false],
 ];
 
 it("separates related from unrelated sentences", { timeout: 600_000 }, async () => {
@@ -68,4 +85,34 @@ it("separates related from unrelated sentences", { timeout: 600_000 }, async () 
   const highest = Math.max(...scores.filter((s) => !s.related).map((s) => s.score));
   console.log("lowest related", lowest.toFixed(3), "highest unrelated", highest.toFixed(3));
   expect(lowest).toBeGreaterThan(highest);
+});
+
+it("finds related sentences with the static embeddings", async () => {
+  const folder = `public/${STATIC.baseUrl}`;
+  let started = performance.now();
+  const tokenizer = JSON.parse(await readFile(`${folder}tokenizer.json`, "utf8")) as unknown;
+  const data = await readFile(`${folder}embeddings.bin`);
+  const model = createStaticModel(tokenizer, new Uint8Array(data).buffer, STATIC.dim);
+  console.log("static load ms", Math.round(performance.now() - started), "bytes", data.length);
+
+  const scores = [];
+  for (const [phrase, sentence, related] of PAIRS) {
+    const [a, b] = await model.embed([phrase, sentence]);
+    const score = cosine(a!, b!);
+    console.log("static", score.toFixed(3), related ? "related  " : "unrelated", phrase);
+    scores.push({ score, related });
+  }
+
+  const chunks = chunkText(
+    "The committee discussed the budget for the next year in some detail. ".repeat(725),
+  );
+  started = performance.now();
+  await model.embed(chunks.map((chunk) => chunk.text));
+  console.log("static", chunks.length, "chunks in ms", Math.round(performance.now() - started));
+
+  for (const threshold of [0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45]) {
+    const found = scores.filter((s) => s.related && s.score >= threshold).length;
+    const wrong = scores.filter((s) => !s.related && s.score >= threshold).length;
+    console.log("static threshold", threshold, "found", found, "wrong", wrong);
+  }
 });

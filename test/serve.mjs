@@ -6,9 +6,10 @@ import { basename } from "node:path";
 createServer(async (request, response) => {
   try {
     const { pathname } = new URL(request.url, "http://localhost");
-    // Only basenames, from the fixtures or from the test model.
+    // Only basenames, from the fixtures or from the test models.
     const model = pathname.startsWith("/model/");
-    const folder = model ? "fixtures/model" : "fixtures";
+    const inStatic = pathname.startsWith("/model/static/");
+    const folder = inStatic ? "fixtures/model/static" : model ? "fixtures/model" : "fixtures";
     const body = await readFile(new URL(`./${folder}/${basename(pathname)}`, import.meta.url));
     const type = model ? "application/octet-stream" : "text/html; charset=utf-8";
     response.writeHead(200, { "content-type": type, "access-control-allow-origin": "*" }).end(body);

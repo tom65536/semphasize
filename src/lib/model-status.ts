@@ -5,7 +5,7 @@ import type { ModelStatus } from "./protocol";
 const POLL_MS = 1000;
 
 async function ask(type: "ensureModel" | "modelStatus" | "clearCache"): Promise<ModelStatus> {
-  const message = { protocolVersion: 1, target: "background", type };
+  const message = { protocolVersion: 1, target: "background", precise: true, type };
   return (await browser.runtime.sendMessage(message)) as ModelStatus;
 }
 

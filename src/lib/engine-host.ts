@@ -1,20 +1,49 @@
 import * as ort from "onnxruntime-web/wasm";
 import wasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 import mjsUrl from "onnxruntime-web/ort-wasm-simd-threaded.mjs?url";
-import { MODEL } from "../models";
-import { Engine } from "./engine";
+import { MODEL, STATIC_MODEL } from "../models";
+import { browser } from "./compat";
+import { Engine, route } from "./engine";
+import { staticThreshold } from "./thresholds";
 import { loadModelFiles } from "./model-store";
 import { createModel } from "./onnx-model";
+import { createStaticModel } from "./static-model";
 import { VectorCache } from "./vector-cache";
 
 const CACHE_NAME = "semphasize-model";
 
-/** The engine of this browser: model files and embeddings stay on the device. */
-export function createEngine(): Engine {
+async function loadStatic() {
+  const base = new URL(STATIC_MODEL.baseUrl, browser.runtime.getURL("/"));
+  const file = async (name: string): Promise<Response> => {
+    const response = await fetch(new URL(name, base));
+    if (!response.ok) throw new Error(`Missing model file ${name}`);
+    return response;
+  };
+  const [tokenizer, data] = await Promise.all([
+    file("tokenizer.json").then((response) => response.json() as Promise<unknown>),
+    file("embeddings.bin").then((response) => response.arrayBuffer()),
+  ]);
+  return createStaticModel(tokenizer, data, STATIC_MODEL.dim);
+}
+
+/** The engines of this browser: model files and embeddings stay on the device. */
+export function createEngine() {
   // Everything is part of the extension package; no code is fetched remotely.
   ort.env.wasm.wasmPaths = { wasm: wasmUrl, mjs: mjsUrl };
   ort.env.wasm.numThreads = 1;
-  return new Engine({
+  const fast = new Engine({
+    modelId: STATIC_MODEL.id,
+    load: loadStatic,
+    // Static embeddings are cheaper to compute than to look up.
+    cache: {
+      get: async (keys) => keys.map(() => undefined),
+      set: async () => undefined,
+      clear: async () => undefined,
+    },
+    removeModel: async () => undefined,
+    threshold: staticThreshold,
+  });
+  const precise = new Engine({
     modelId: MODEL.id,
     async load(onProgress) {
       const cache = await caches.open(CACHE_NAME);
@@ -28,4 +57,5 @@ export function createEngine(): Engine {
     cache: new VectorCache(),
     removeModel: async () => void (await caches.delete(CACHE_NAME)),
   });
+  return route(fast, precise);
 }

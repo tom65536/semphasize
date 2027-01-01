@@ -164,3 +164,4 @@ playwright-report/
 dist-firefox/
 artifacts/
 dist-e2e/
+public/model/

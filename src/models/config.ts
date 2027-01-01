@@ -18,6 +18,20 @@ export interface ModelConfig {
 const ID = "Xenova/paraphrase-multilingual-MiniLM-L12-v2";
 const REVISION = "2c4055b12046f11709e9df2c122e59ffbdc2f900";
 
+export interface StaticConfig {
+  id: string;
+  /** Relative to the extension: the files are part of the package. */
+  baseUrl: string;
+  dim: number;
+}
+
+/** Written by `scripts/static-model.mjs`. */
+export const STATIC: StaticConfig = {
+  id: "potion-multilingual-128M@73908c3:latin80k-int8",
+  baseUrl: "model/static/",
+  dim: 256,
+};
+
 export const MULTILINGUAL: ModelConfig = {
   id: `${ID}@${REVISION}:q8`,
   baseUrl: `https://huggingface.co/${ID}/resolve/${REVISION}/`,

@@ -124,7 +124,11 @@ function schedule(): void {
 
 function stats(): Stats {
   const texts = collectSegments(document.body, true).map((segment) => segment.text);
-  return { counts: mergeCounts(matcher.search(texts).counts, semantic.search(texts)), scanMs };
+  return {
+    counts: mergeCounts(matcher.search(texts).counts, semantic.search(texts)),
+    scanMs,
+    refine: semantic.state,
+  };
 }
 
 /** Sends the number of fulfilled alerts to the toolbar icon. */
@@ -148,9 +152,12 @@ async function reload(): Promise<void> {
   schedule();
 }
 
-browser.runtime.onMessage.addListener((message: unknown) =>
-  isContentRequest(message) ? Promise.resolve(stats()) : undefined,
-);
+browser.runtime.onMessage.addListener((message: unknown) => {
+  if (!isContentRequest(message)) return undefined;
+  if (message.type === "getStats") return Promise.resolve(stats());
+  // The state is read after the next scan knows what has to be refined.
+  return semantic.refine().then(stats);
+});
 browser.storage.onChanged.addListener((changes, area) => {
   if (area !== "local" || !(STORAGE_KEY in changes)) return;
   // Typing in the popup saves on every key stroke.

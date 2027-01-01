@@ -9,11 +9,14 @@ test("marks sentences with synonyms by a background color only", async ({ contex
   await page.goto(PAGE);
 
   const mark = page.locator('mark[data-sh-kind="semantic"]');
-  await expect(mark).toHaveText(["The new automobile is really very fast today."]);
-  await expect(mark).toHaveCSS("text-decoration-line", "none");
-  await expect(mark).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await expect(mark).toHaveCSS("font-weight", "400");
-  expect((await stats(worker)).counts.s).toBe(1);
+  await expect(mark).toHaveText([
+    "The new automobile is really very fast today.",
+    "A heavy truck was parked in front of the house.",
+  ]);
+  await expect(mark.first()).toHaveCSS("text-decoration-line", "none");
+  await expect(mark.first()).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(mark.first()).toHaveCSS("font-weight", "400");
+  expect((await stats(worker)).counts.s).toBe(2);
 });
 
 test("layers literal hits on top of semantic ones", async ({ context, worker }) => {
@@ -31,19 +34,16 @@ test("layers literal hits on top of semantic ones", async ({ context, worker }) 
   await expect(page.locator("#cat")).toHaveText("A small kitten was sleeping on the warm chair.");
 });
 
-test("shows the model state and mode options in the popup", async ({
-  context,
-  worker,
-  extensionId,
-}) => {
+test("offers refining and mode options in the popup", async ({ context, worker, extensionId }) => {
   await setProfiles(worker, [semantic(["car"])]);
   const popup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/src/popup/index.html`);
 
-  await expect(popup.locator("#model")).toHaveAttribute("data-status", "ready");
+  await expect(popup.locator("#refine")).toBeVisible();
+  await expect(popup.locator("#model")).toBeHidden();
   await expect(popup.locator("select.threshold")).toHaveValue("0.45");
   await popup.locator("select.mode").selectOption("literal");
-  await expect(popup.locator("#model")).toBeHidden();
+  await expect(popup.locator("#refine")).toBeHidden();
   await expect(popup.getByText("Stemming")).toBeVisible();
 });
 
@@ -67,4 +67,25 @@ test("marks keywords only when enabled in the settings", async ({
 
   await options.getByLabel("All caps").check();
   await expect(mark.first()).toHaveCSS("text-transform", "uppercase");
+});
+
+test("marks with static embeddings first and refines on request", async ({
+  context,
+  worker,
+  extensionId,
+}) => {
+  await setProfiles(worker, [semantic(["car"])]);
+  const page = await context.newPage();
+  await page.goto(PAGE);
+  const marks = page.locator('mark[data-sh-kind="semantic"]');
+  await expect(marks).toHaveCount(2);
+
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extensionId}/src/popup/index.html`);
+  // The popup asks the active tab, which has to be the page.
+  await page.bringToFront();
+  await popup.locator("#refine").dispatchEvent("click");
+
+  await expect(marks).toHaveText(["The new automobile is really very fast today."]);
+  await expect(popup.locator("#refine-state")).toHaveText("Refined.");
 });

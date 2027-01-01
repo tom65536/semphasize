@@ -155,7 +155,7 @@
     "message": "search terms"
   },
   "modeSemantic": {
-    "message": "by meaning (downloads about 135 MB once)"
+    "message": "by meaning"
   },
   "phrases": {
     "message": "Phrases (one per line)"
@@ -173,7 +173,7 @@
     "message": "broad"
   },
   "model": {
-    "message": "Language model"
+    "message": "Model for refining"
   },
   "modelDownloading": {
     "message": "Downloading model (about 135 MB): $VALUE$ %",
@@ -209,5 +209,20 @@
   },
   "keywordsCaps": {
     "message": "All caps"
+  },
+  "refine": {
+    "message": "Refine"
+  },
+  "refineHint": {
+    "message": "Checks this page with a more accurate model (downloads about 135 MB once)."
+  },
+  "refine_running": {
+    "message": "Refining …"
+  },
+  "refine_done": {
+    "message": "Refined."
+  },
+  "refine_failed": {
+    "message": "Refining failed."
   }
 }

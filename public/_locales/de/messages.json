@@ -155,7 +155,7 @@
     "message": "Suchbegriffe"
   },
   "modeSemantic": {
-    "message": "nach Bedeutung (lädt einmalig ca. 135 MB)"
+    "message": "nach Bedeutung"
   },
   "phrases": {
     "message": "Formulierungen (eine pro Zeile)"
@@ -173,7 +173,7 @@
     "message": "weit"
   },
   "model": {
-    "message": "Sprachmodell"
+    "message": "Modell zum Nachschärfen"
   },
   "modelDownloading": {
     "message": "Modell wird heruntergeladen (ca. 135 MB): $VALUE$ %",
@@ -209,5 +209,20 @@
   },
   "keywordsCaps": {
     "message": "Großbuchstaben"
+  },
+  "refine": {
+    "message": "Nachschärfen"
+  },
+  "refineHint": {
+    "message": "Prüft diese Seite mit einem genaueren Modell (lädt einmalig ca. 135 MB)."
+  },
+  "refine_running": {
+    "message": "Wird nachgeschärft …"
+  },
+  "refine_done": {
+    "message": "Nachgeschärft."
+  },
+  "refine_failed": {
+    "message": "Nachschärfen fehlgeschlagen."
   }
 }

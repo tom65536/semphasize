@@ -13,6 +13,8 @@ export interface EngineOptions {
   load(onProgress: (fraction: number) => void): Promise<Model>;
   cache: Pick<VectorCache, "get" | "set" | "clear">;
   removeModel(): Promise<void>;
+  /** Profile thresholds are given on the scale of the precise model. */
+  threshold?(value: number): number;
 }
 
 /** Holds the only model instance and answers the requests of all tabs. */
@@ -101,11 +103,17 @@ export class Engine {
           const score = cosine(vector, this.phrases.get(phrase)!);
           if (score > best) [best, termId] = [score, i];
         });
-        if (best >= profile.threshold) {
+        if (best >= (this.options.threshold?.(profile.threshold) ?? profile.threshold)) {
           matches.push({ chunkIndex, profileId: profile.id, termId, score: best });
         }
       }
     });
     return matches;
   }
+}
+
+/** Static embeddings answer at once, the precise model only when asked to. */
+export function route(fast: Engine, precise: Engine) {
+  return (request: EngineRequest): Promise<SearchReply> =>
+    (request.precise || request.type === "clearCache" ? precise : fast).handle(request);
 }

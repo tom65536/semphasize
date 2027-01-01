@@ -14,7 +14,12 @@ export interface SemanticMatch {
   score: number;
 }
 
-export type EngineRequest = { protocolVersion: 1; target: "background" | "offscreen" } & (
+export type EngineRequest = {
+  protocolVersion: 1;
+  target: "background" | "offscreen";
+  /** The slower, more accurate model instead of the static embeddings. */
+  precise?: boolean;
+} & (
   | { type: "ensureModel" }
   | { type: "modelStatus" }
   | { type: "clearCache" }
@@ -47,6 +52,7 @@ function isSemanticProfile(value: unknown): boolean {
 export function isEngineRequest(value: unknown): value is EngineRequest {
   if (!isRecord(value) || value.protocolVersion !== 1) return false;
   if (value.target !== "background" && value.target !== "offscreen") return false;
+  if (value.precise !== undefined && typeof value.precise !== "boolean") return false;
   switch (value.type) {
     case "ensureModel":
     case "modelStatus":

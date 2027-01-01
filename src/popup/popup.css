@@ -65,3 +65,8 @@ footer {
   display: flex;
   justify-content: space-between;
 }
+
+/* Rows set their own display, which would defeat the attribute. */
+[hidden] {
+  display: none !important;
+}
