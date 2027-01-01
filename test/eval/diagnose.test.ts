@@ -2,6 +2,9 @@
 import { Tokenizer } from "@huggingface/tokenizers";
 import * as ort from "onnxruntime-web/wasm";
 import { readFile } from "node:fs/promises";
+import { gzipSync } from "node:zlib";
+import { prune } from "../../scripts/prune.mjs";
+import { createStaticModel } from "../../src/lib/static-model";
 import { it } from "vitest";
 import { loadModelFiles } from "../../src/lib/model-store";
 import { createModel } from "../../src/lib/onnx-model";
@@ -128,50 +131,23 @@ it("diagnoses", { timeout: 900_000 }, async () => {
     const word = token.replace(/^▁|^##/, "").toLowerCase();
     return !/[\p{L}\p{N}]/u.test(word) || STOP_WORDS.en.has(word) || STOP_WORDS.de.has(word);
   };
-  const words = (embed: Embed) => {
-    const pairs = [
-      ["car", "Auto"],
-      ["glacier", "Gletscher"],
-      ["climate change", "Klimawandel"],
-      ["election", "Wahl"],
-      ["dog", "Hund"],
-      ["taxes", "Steuern"],
-    ];
-    return pairs
-      .map(([a, b]) => `${a}/${b}=${cosine(embed(a!, "en"), embed(b!, "de")).toFixed(2)}`)
-      .join(" ");
-  };
-  console.log("WORDS potion", words(bag(potion)));
-  report("potion", bag(potion));
-  report("potion nostop", bag(potion, { skip: stop }));
-  report("potion centered", centered(bag(potion)));
-  report("potion nostop+center", centered(bag(potion, { skip: stop })));
-  report("potion 128 int8", bag(potion, { dim: 128, bits8: true }));
-
-  const sts = await load(STS);
-  for (const text of [
-    "climate change",
-    "Klimawandel",
-    "Die Erderwärmung lässt die Gletscher schmelzen.",
-  ]) {
-    console.log(
-      "TOKENS sts",
-      text,
-      JSON.stringify(sts.tokenizer.encode(text, { add_special_tokens: false }).tokens),
+  // Exactly what the build ships, at several sizes.
+  const tokenizerJson = JSON.parse(String(await get(POTION + "tokenizer.json"))) as object;
+  for (const dim of [128, 192, 256]) {
+    const cut = prune(tokenizerJson, potion.matrix, 256, dim);
+    const model = createStaticModel(cut.tokenizer, cut.data.buffer as ArrayBuffer, dim);
+    const known = new Map<string, Float32Array>();
+    for (const t of TOPICS) {
+      for (const text of [...t.en, ...t.de]) known.set(text, (await model.embed([text]))[0]!);
+    }
+    console.log("SIZE", dim, cut.data.length, gzipSync(cut.data).length);
+    report(`shipped ${dim}`, (text) => known.get(text)!);
+    report(
+      `shipped ${dim} centered`,
+      centered((text) => known.get(text)!),
     );
   }
-  console.log("WORDS sts", words(bag(sts, { dim: 256 })));
-  for (const dim of [1024, 512, 256, 128]) report(`sts ${dim}`, bag(sts, { dim }));
-  report("sts 256 int8", bag(sts, { dim: 256, bits8: true }));
-  report("sts 128 int8", bag(sts, { dim: 128, bits8: true }));
-  report("sts 256 int8 nostop", bag(sts, { dim: 256, bits8: true, skip: stop }));
-
-  // Both static models side by side.
-  const a = bag(potion, { dim: 128, bits8: true });
-  const b = bag(sts, { dim: 128, bits8: true });
-  report("potion+sts", (text, lang) =>
-    normalize(Float32Array.of(...a(text, lang), ...b(text, lang))),
-  );
+  report("potion", bag(potion));
 
   ort.env.wasm.numThreads = 1;
   ort.env.wasm.wasmBinary = await readFile(
