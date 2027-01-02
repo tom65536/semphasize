@@ -4,17 +4,19 @@ import { BUNDLED_MULTILINGUAL } from "../models/config";
 import { loadBundledFiles } from "./model-store";
 
 describe("loadBundledFiles", () => {
-  it("reads the files of the package and unpacks the tokenizer", async () => {
+  it("joins the parts of the model and unpacks the tokenizer", async () => {
     const asked: string[] = [];
     const fetchFile = (async (url: URL) => {
       asked.push(url.href);
       if (url.pathname.endsWith(".gz")) return new Response(gzipSync('{"a":1}'));
-      return new Response(url.pathname.endsWith(".json") ? "{}" : new Uint8Array([7]));
+      if (url.pathname.endsWith(".json")) return new Response("{}");
+      return new Response(new Uint8Array([Number(url.pathname.slice(-1))]));
     }) as typeof fetch;
 
     const data = await loadBundledFiles(BUNDLED_MULTILINGUAL, "ext://id/", fetchFile);
 
-    expect([...data.model]).toEqual([7]);
+    // Two parts, put together in their order.
+    expect([...data.model]).toEqual([0, 1]);
     expect(data.tokenizer).toEqual({ a: 1 });
     expect(asked.every((url) => url.startsWith("ext://id/model/precise/"))).toBe(true);
   });

@@ -26,12 +26,16 @@ if (!done) {
     const data = Buffer.from(await response.arrayBuffer());
     const hash = createHash("sha256").update(data).digest("hex");
     if (hash !== file.sha256) throw new Error(`${file.path}: unexpected content ${hash}`);
-    // Compressed: the Firefox add-on linter rejects JSON files above 5 MB.
-    const packed = file === config.tokenizer;
-    await writeFile(
-      new URL(file.path + (packed ? ".gz" : ""), OUT),
-      packed ? gzipSync(data) : data,
-    );
+    if (file === config.model) {
+      // Cut into parts: the Firefox add-on linter rejects files above 100 MB.
+      for (let i = 0; i * config.partBytes < data.length; i++) {
+        const part = data.subarray(i * config.partBytes, (i + 1) * config.partBytes);
+        await writeFile(new URL(`${file.path}.part${i}`, OUT), part);
+      }
+    } else if (file === config.tokenizer) {
+      // Compressed: the linter rejects JSON files above 5 MB.
+      await writeFile(new URL(`${file.path}.gz`, OUT), gzipSync(data));
+    } else await writeFile(new URL(file.path, OUT), data);
   }
   console.log("Model for refining written");
 }
