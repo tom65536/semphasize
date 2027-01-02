@@ -5,16 +5,19 @@ import { start } from "./common";
 const PAGE = "src/offscreen/index.html";
 let creating: Promise<void> | undefined;
 
-async function ensureDocument(): Promise<void> {
+async function createDocument(): Promise<void> {
   if (await chrome.offscreen.hasDocument()) return;
-  creating ??= chrome.offscreen
-    .createDocument({
-      url: PAGE,
-      reasons: [chrome.offscreen.Reason.WORKERS],
-      justification: "Runs the on-device language model (WebAssembly).",
-    })
-    .finally(() => (creating = undefined));
-  await creating;
+  await chrome.offscreen.createDocument({
+    url: PAGE,
+    reasons: [chrome.offscreen.Reason.WORKERS],
+    justification: "Runs the on-device language model (WebAssembly).",
+  });
+}
+
+/** A document that is still loading exists already but does not listen yet. */
+function ensureDocument(): Promise<void> {
+  creating ??= createDocument().finally(() => (creating = undefined));
+  return creating;
 }
 
 start(async (request) => {
