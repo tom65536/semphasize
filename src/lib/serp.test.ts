@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import { parseQuery } from "./query/parser";
+import { extractQuery, queryToTerms } from "./serp";
+
+describe("extractQuery", () => {
+  it.each([
+    "https://www.google.com/search?q=solar+panels&hl=en",
+    "https://google.de/search?q=solar%20panels",
+    "https://www.bing.com/search?q=solar+panels",
+    "https://duckduckgo.com/?q=solar+panels&ia=web",
+    "https://html.duckduckgo.com/html/?q=solar+panels",
+  ])("reads the query of %s", (url) => {
+    expect(extractQuery(url)).toBe("solar panels");
+  });
+
+  it.each([
+    "https://example.com/search?q=solar",
+    "https://www.google.com.evil.test/search?q=solar",
+    "https://www.google.com/maps?q=solar",
+    "https://www.google.com/search?tbm=isch",
+  ])("ignores %s", (url) => {
+    expect(extractQuery(url)).toBeUndefined();
+  });
+});
+
+describe("queryToTerms", () => {
+  it("keeps phrases and drops stop words, exclusions and operators", () => {
+    expect(queryToTerms('the "heat pump" costs -oil site:example.com OR Solar costs')).toEqual([
+      "heat pump",
+      "costs",
+      "solar",
+    ]);
+  });
+
+  it("only produces valid queries", () => {
+    const terms = queryToTerms("c++ (a) [b] /x/ #hash? wind-power , 4w");
+    for (const term of terms) expect(() => parseQuery(term)).not.toThrow();
+  });
+});

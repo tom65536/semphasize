@@ -250,5 +250,16 @@
         "content": "$1"
       }
     }
+  },
+  "adoptQuery": {
+    "message": "„$VALUE$“ als Profil übernehmen",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "dismiss": {
+    "message": "Vorschlag verwerfen"
   }
 }

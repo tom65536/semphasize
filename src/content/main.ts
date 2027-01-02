@@ -9,6 +9,7 @@ import { extractKeywords, findKeywords } from "../lib/rake";
 import { countAlerts } from "../lib/stats";
 import { DEFAULT_KEYWORDS, loadData, STORAGE_KEY, type KeywordSettings } from "../lib/storage";
 import { ScrollMarkers } from "./markers";
+import { SearchCapture } from "./search-capture";
 import { SidebarSource } from "./snippets";
 import { SemanticSearch } from "./semantic";
 
@@ -16,6 +17,7 @@ const DEBOUNCE_MS = 500;
 const SLICE_MS = 4;
 
 const highlighter = new Highlighter();
+const searchCapture = new SearchCapture(browser.storage.local);
 const markers = new ScrollMarkers(document);
 const sidebar = new SidebarSource((message) => browser.runtime.sendMessage(message));
 let profiles: Profile[] = [];
@@ -56,6 +58,8 @@ function write(change: () => void): void {
 }
 
 async function scan(run: number): Promise<void> {
+  // Result pages can change their address without being loaded again.
+  void searchCapture.capture(location.href);
   const started = performance.now();
   let slice = started;
   const pause = async (): Promise<boolean> => {

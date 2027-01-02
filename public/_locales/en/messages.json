@@ -250,5 +250,16 @@
         "content": "$1"
       }
     }
+  },
+  "adoptQuery": {
+    "message": "Use “$VALUE$” as a profile",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "dismiss": {
+    "message": "Dismiss suggestion"
   }
 }

@@ -14,6 +14,7 @@ import {
 } from "../lib/profiles";
 import { regexHints } from "../lib/query/migrate";
 import { parseQuery, QueryError } from "../lib/query/parser";
+import { LAST_QUERY_KEY, parseLastQuery, queryToTerms } from "../lib/serp";
 import { loadData, saveProfiles } from "../lib/storage";
 
 const app = document.querySelector<HTMLElement>("#app")!;
@@ -291,10 +292,10 @@ function item(profile: Profile, index: number): Node {
   );
 }
 
-function add(): void {
+function add(terms: string[] = []): void {
   const used = new Set(profiles.map((profile) => profile.color));
   const color = COLOR_PRESETS.find((preset) => !used.has(preset)) ?? COLOR_PRESETS[0]!;
-  const profile = createProfile(crypto.randomUUID(), { color, priority: profiles.length });
+  const profile = createProfile(crypto.randomUUID(), { color, terms, priority: profiles.length });
   restructure([...profiles, profile]);
 }
 
@@ -305,9 +306,33 @@ sidebarButton.addEventListener("click", () => {
     .catch((error: unknown) => console.error(error));
 });
 
+const suggestion = element("div", { className: "row", id: "suggestion", hidden: true });
+
+/** Offers the last web search as a profile; only a click creates it. */
+async function suggestQuery(): Promise<void> {
+  const stored = await browser.storage.local.get(LAST_QUERY_KEY);
+  const last = parseLastQuery(stored[LAST_QUERY_KEY]);
+  const terms = last && !last.handled ? queryToTerms(last.query) : [];
+  const exists = profiles.some((profile) => terms.every((term) => profile.terms.includes(term)));
+  suggestion.hidden = terms.length === 0 || exists;
+  if (suggestion.hidden) return;
+  const handled = (): void => {
+    suggestion.hidden = true;
+    void browser.storage.local.set({ [LAST_QUERY_KEY]: { ...last!, handled: true } });
+  };
+  suggestion.replaceChildren(
+    button(t("adoptQuery", last!.query), t("adoptQuery", last!.query), () => {
+      handled();
+      add(terms);
+    }),
+    button("×", t("dismiss"), handled),
+  );
+}
+
 function render(): void {
   app.replaceChildren(
     element("h1", {}, t("profiles")),
+    suggestion,
     element("div", { className: "row" }, sidebarButton),
     refineRow,
     modelStatus,
@@ -315,12 +340,13 @@ function render(): void {
     element(
       "footer",
       {},
-      button(t("addProfile"), t("addProfile"), add),
+      button(t("addProfile"), t("addProfile"), () => add()),
       button(t("settings"), t("settings"), () => void browser.runtime.openOptionsPage()),
     ),
   );
   showModel();
   void showStats();
+  void suggestQuery();
 }
 
 async function showStats(): Promise<void> {
