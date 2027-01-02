@@ -20,6 +20,7 @@ const ENGINES: readonly Engine[] = [
   { host: /^(www\.)?ecosia\.org$/, path: /^\/search$/, param: "q" },
   { host: /^scholar\.google\.(com|de|at|ch)$/, path: /^\/scholar$/, param: "q" },
   { host: /^ieeexplore\.ieee\.org$/, path: /^\/search\/searchresult\.jsp$/, param: "queryText" },
+  { host: /^pubs\.acs\.org$/, path: /^\/search-results$/, param: "q" },
   { host: /^dl\.acm\.org$/, path: /^\/action\/doSearch$/, param: "AllField" },
   { host: /^(www\.)?semanticscholar\.org$/, path: /^\/search$/, param: "q" },
   { host: /^pubmed\.ncbi\.nlm\.nih\.gov$/, path: /^\/$/, param: "term" },

@@ -13,6 +13,7 @@ describe("extractQuery", () => {
     "https://www.ecosia.org/search?q=solar%20panels",
     "https://scholar.google.de/scholar?hl=de&q=solar+panels",
     "https://ieeexplore.ieee.org/search/searchresult.jsp?newsearch=true&queryText=solar%20panels",
+    "https://pubs.acs.org/search-results?page=1&q=solar%20panels",
     "https://dl.acm.org/action/doSearch?AllField=solar+panels",
     "https://www.semanticscholar.org/search?q=solar%20panels&sort=relevance",
     "https://pubmed.ncbi.nlm.nih.gov/?term=solar+panels",

@@ -308,7 +308,7 @@ Manifold Ranking ist verworfen: Der Aufbau des k-NN-Graphen wächst quadratisch 
 - [x] E2E: richtige Top-Snippets, Scroll-to-Highlight funktioniert
 
 ## 3.3 SERP-Query-Capture
-- [x] `src/lib/serp.ts`: Engine-Tabelle (Google, Google Scholar, Bing, DuckDuckGo, Brave, Ecosia, IEEE Xplore, ACM, Semantic Scholar, PubMed, CORE, BASE) mit Query-Param-Matchern. Keine `host_permissions` nötig: das Content-Script liest die Adresse der Ergebnisseite
+- [x] `src/lib/serp.ts`: Engine-Tabelle (Google, Google Scholar, Bing, DuckDuckGo, Brave, Ecosia, IEEE Xplore, ACM, ACS, Semantic Scholar, PubMed, CORE, BASE) mit Query-Param-Matchern. Keine `host_permissions` nötig: das Content-Script liest die Adresse der Ergebnisseite
 - [x] Popup-Vorschlag „… als Profil übernehmen", nur explizit, Dedupe gegen bestehende Profile
 
 **Akzeptanzkriterien:**
