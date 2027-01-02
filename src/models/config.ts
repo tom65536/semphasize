@@ -15,10 +15,6 @@ export interface ModelConfig {
   tokenizerConfig: ModelFile;
   maxTokens: number;
   padId: number;
-  /** Part of the extension package: nothing is downloaded. */
-  bundled?: boolean;
-  /** A bundled model is cut into files of at most this size. */
-  partBytes?: number;
 }
 
 export interface StaticConfig {
@@ -45,15 +41,4 @@ export const MULTILINGUAL: ModelConfig = {
   tokenizerConfig: multilingual.tokenizerConfig,
   maxTokens: 128,
   padId: 1,
-};
-
-/**
- * The same model inside the Firefox package, written and verified by
- * `scripts/precise-model.mjs`. The tokenizer is compressed there.
- */
-export const BUNDLED_MULTILINGUAL: ModelConfig = {
-  ...MULTILINGUAL,
-  baseUrl: "model/precise/",
-  bundled: true,
-  partBytes: multilingual.partBytes,
 };

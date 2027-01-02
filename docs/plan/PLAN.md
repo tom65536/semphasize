@@ -319,7 +319,7 @@ Manifold Ranking ist verworfen: Der Aufbau des k-NN-Graphen wächst quadratisch 
 Baut auf dem Firefox-Build aus 1.8 auf.
 
 - [ ] Inference in Shared Worker statt Offscreen (via `compat.ts`); bisher rechnet die Background-Seite (AGENTS.md 4.1)
-- [x] Modell-Weights **im Paket bündeln** (AMO: keine Remote-Code-Ausführung)
+- [x] Modell-Gewichte **zur Laufzeit laden**, nicht bündeln (Entscheidung: die Pakete würden sonst zu groß; Gewichte sind Daten, kein Code). Vor Veröffentlichung gegen die AMO-Regeln prüfen
 - [ ] `web-ext run` Smoke-Test
 - [x] Manifest-Logik getrennt je Ziel im Build
 

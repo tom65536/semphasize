@@ -1,4 +1,3 @@
-import { MODEL } from "../models";
 import { browser } from "./compat";
 import { t } from "./i18n";
 import type { ModelStatus } from "./protocol";
@@ -30,11 +29,7 @@ export function watchModel(node: HTMLElement, start: boolean): () => void {
     if (stopped) return;
     node.dataset.status = status.status;
     if (status.status === "downloading") {
-      node.replaceChildren(
-        MODEL.bundled
-          ? t("modelLoading")
-          : t("modelDownloading", Math.round(status.progress * 100)),
-      );
+      node.replaceChildren(t("modelDownloading", Math.round(status.progress * 100)));
       timer = setTimeout(() => void show("modelStatus"), POLL_MS);
     } else if (status.status === "error") {
       const retry = document.createElement("button");

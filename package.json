@@ -11,7 +11,7 @@
     "format": "prettier --write src test scripts vite.config.ts vitest.config.ts vitest.smoke.config.ts playwright.config.ts tsconfig.json package.json manifest.json eslint.config.js",
     "format:check": "prettier --check src test scripts vite.config.ts vitest.config.ts vitest.smoke.config.ts playwright.config.ts tsconfig.json package.json manifest.json eslint.config.js",
     "test:e2e": "npm run build:e2e && playwright test",
-    "build:firefox": "npm run model && node scripts/precise-model.mjs && vite build --mode firefox",
+    "build:firefox": "npm run model && vite build --mode firefox",
     "package:firefox": "mkdir -p artifacts && cd dist-firefox && zip -q -r -FS ../artifacts/semphasize-$npm_package_version.xpi . -x \".vite/*\"",
     "build:e2e": "vite build --mode e2e",
     "model": "node scripts/static-model.mjs"
