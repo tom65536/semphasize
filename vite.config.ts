@@ -2,11 +2,20 @@ import { crx } from "@crxjs/vite-plugin";
 import { defineConfig } from "vite";
 import manifest from "./manifest.json";
 
+const { side_panel: sidePanel, ...common } = manifest;
+
 /** Firefox has no extension service workers and needs an add-on id. */
 const firefoxManifest = {
-  ...manifest,
+  ...common,
   // Firefox has no offscreen documents; its background page runs the model.
-  permissions: manifest.permissions.filter((permission) => permission !== "offscreen"),
+  permissions: manifest.permissions.filter(
+    (permission) => permission !== "offscreen" && permission !== "sidePanel",
+  ),
+  sidebar_action: {
+    default_panel: sidePanel.default_path,
+    default_title: "Semphasize",
+    open_at_install: false,
+  },
   background: { scripts: ["src/background/firefox.ts"], type: "module" },
   browser_specific_settings: {
     gecko: {
@@ -28,7 +37,11 @@ export default defineConfig(({ mode }) => {
       target: "es2022",
       outDir: firefox ? "dist-firefox" : e2e ? "dist-e2e" : "dist",
       // The offscreen page is opened by code, so the manifest does not name it.
-      rollupOptions: firefox ? {} : { input: { offscreen: "src/offscreen/index.html" } },
+      rollupOptions: {
+        input: (firefox
+          ? { sidebar: sidePanel.default_path }
+          : { offscreen: "src/offscreen/index.html" }) as Record<string, string>,
+      },
     },
   };
 });

@@ -1,0 +1,56 @@
+:root {
+  color-scheme: light dark;
+  font:
+    13px system-ui,
+    sans-serif;
+}
+body {
+  margin: 0;
+  padding: 12px;
+}
+h2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 4px;
+  font-size: 13px;
+}
+.swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+.terms {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.overall {
+  margin-left: auto;
+  font-weight: normal;
+  white-space: nowrap;
+}
+ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.snippet {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 6px 8px;
+  border: 0;
+  border-left: 4px solid;
+  background: #8881;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.snippet:hover,
+.snippet:focus-visible {
+  background: #8883;
+}

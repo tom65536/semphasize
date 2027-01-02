@@ -13,14 +13,14 @@ const MAX_WORDS = 70;
 const sentences = new Intl.Segmenter(undefined, { granularity: "sentence" });
 
 /** One chunk per sentence; very long sentences are split between words. */
-export function chunkText(text: string): Chunk[] {
+export function chunkText(text: string, minLength = MIN_CHUNK_LENGTH): Chunk[] {
   const chunks: Chunk[] = [];
   const add = (from: number, to: number): void => {
     const raw = text.slice(from, to);
     const start = from + raw.length - raw.trimStart().length;
     const end = from + raw.trimEnd().length;
     const content = text.slice(start, end).replace(/\s+/g, " ");
-    if (content.length >= MIN_CHUNK_LENGTH) chunks.push({ start, end, text: content });
+    if (content.length >= minLength) chunks.push({ start, end, text: content });
   };
 
   // Line breaks of the HTML source do not end a sentence.

@@ -1,4 +1,4 @@
-import { browser } from "../lib/compat";
+import { browser, openSidebar } from "../lib/compat";
 import { t } from "../lib/i18n";
 import type { Stats } from "../lib/messages";
 import { watchModel } from "../lib/model-status";
@@ -19,6 +19,8 @@ import { loadData, saveProfiles } from "../lib/storage";
 const app = document.querySelector<HTMLElement>("#app")!;
 let profiles: Profile[] = [];
 let saving = Promise.resolve();
+/** Known before the click, which has to open the sidebar at once. */
+let windowId = 0;
 let statsTimer: ReturnType<typeof setTimeout> | undefined;
 let stopWatching: (() => void) | undefined;
 let pollTimer: ReturnType<typeof setTimeout> | undefined;
@@ -296,9 +298,17 @@ function add(): void {
   restructure([...profiles, profile]);
 }
 
+const sidebarButton = element("button", { type: "button", id: "sidebar" }, t("openSidebar"));
+sidebarButton.addEventListener("click", () => {
+  void openSidebar(windowId)
+    .then(() => window.close())
+    .catch((error: unknown) => console.error(error));
+});
+
 function render(): void {
   app.replaceChildren(
     element("h1", {}, t("profiles")),
+    element("div", { className: "row" }, sidebarButton),
     refineRow,
     modelStatus,
     element("ol", {}, ...profiles.map(item)),
@@ -329,6 +339,7 @@ async function showStats(): Promise<void> {
 
 document.documentElement.lang = browser.i18n.getUILanguage();
 modelStatus.hidden = true;
+void browser.windows.getCurrent().then((current) => (windowId = current.id!));
 void loadData(browser.storage.local).then((data) => {
   profiles = data.profiles;
   render();

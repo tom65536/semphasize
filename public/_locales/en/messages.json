@@ -230,5 +230,25 @@
   },
   "eraserHint": {
     "message": "Removes hits of other profiles."
+  },
+  "openSidebar": {
+    "message": "Show hits in sidebar"
+  },
+  "noProfiles": {
+    "message": "No active search profile."
+  },
+  "noSnippets": {
+    "message": "No hits on this page."
+  },
+  "sidebarUnavailable": {
+    "message": "Not available on this page."
+  },
+  "relevance": {
+    "message": "Relevance $VALUE$%",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
   }
 }

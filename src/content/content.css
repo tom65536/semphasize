@@ -25,3 +25,9 @@ mark[data-sh-id][data-sh-bold] {
 mark[data-sh-id][data-sh-caps] {
   text-transform: uppercase !important;
 }
+
+/* Short flash after a jump from the sidebar. */
+mark[data-sh-flash] {
+  outline: 3px solid currentColor !important;
+  outline-offset: 2px !important;
+}

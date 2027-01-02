@@ -3,7 +3,10 @@
   "name": "Semphasize",
   "description": "__MSG_extDescription__",
   "version": "0.1.0",
-  "permissions": ["storage", "activeTab", "offscreen"],
+  "permissions": ["storage", "activeTab", "offscreen", "sidePanel"],
+  "side_panel": {
+    "default_path": "src/sidebar/index.html"
+  },
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
   },

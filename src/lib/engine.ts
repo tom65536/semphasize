@@ -1,5 +1,6 @@
+import { diversify, rankCandidates } from "./ranking";
 import { cosine } from "./similarity";
-import type { EngineRequest, ModelStatus, SearchReply, SemanticMatch } from "./protocol";
+import type { EngineRequest, ModelStatus, SearchReply, SemanticMatch, Snippet } from "./protocol";
 import { cacheKey, type VectorCache } from "./vector-cache";
 
 export const BATCH_SIZE = 8;
@@ -66,6 +67,13 @@ export class Engine {
         this.queue = run.catch(() => undefined);
         return { status: "ready", matches: await run };
       }
+      case "rank": {
+        const state = this.state.status === "error" ? this.state : this.ensureModel();
+        if (state.status !== "ready") return state;
+        const run = this.queue.then(() => this.rank(request));
+        this.queue = run.catch(() => undefined);
+        return run;
+      }
     }
   }
 
@@ -81,6 +89,23 @@ export class Engine {
       await cache.set(batch.map((index, i) => ({ key: keys[index]!, vector: vectors[i]! })));
     }
     return known as Float32Array[];
+  }
+
+  /** Only the few best candidates are embedded, to sort out near duplicates. */
+  private async rank(request: Extract<EngineRequest, { type: "rank" }>): Promise<SearchReply> {
+    const snippets: Snippet[] = [];
+    const overall: Record<string, number> = {};
+    for (const { profileId, candidates, overall: value } of rankCandidates(request)) {
+      overall[profileId] = value;
+      if (candidates.length === 0) continue;
+      const vectors = await this.model!.embed(candidates.map((c) => request.chunks[c.chunkIndex]!));
+      const relevance = candidates.map((c) => c.relevance);
+      for (const i of diversify(relevance, vectors, request.topK)) {
+        const { chunkIndex, relevance: score } = candidates[i]!;
+        snippets.push({ chunkIndex, profileId, score });
+      }
+    }
+    return { status: "ready", snippets, overall };
   }
 
   private async search({

@@ -230,5 +230,25 @@
   },
   "eraserHint": {
     "message": "Entfernt Treffer anderer Profile."
+  },
+  "openSidebar": {
+    "message": "Treffer in der Seitenleiste"
+  },
+  "noProfiles": {
+    "message": "Kein aktives Suchprofil."
+  },
+  "noSnippets": {
+    "message": "Keine Treffer auf dieser Seite."
+  },
+  "sidebarUnavailable": {
+    "message": "Auf dieser Seite nicht verfügbar."
+  },
+  "relevance": {
+    "message": "Relevanz $VALUE$ %",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
   }
 }
