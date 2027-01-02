@@ -17,7 +17,13 @@ A profile can be an **eraser** (⌫ next to the colors): it marks nothing, and h
 profiles that it overlaps are neither marked nor counted.
 
 In the settings, keywords of the current page can be highlighted in bold or all caps.
-Next steps are listed in [docs/plan/PLAN.md](docs/plan/PLAN.md).
+The popup opens a **sidebar** with the most relevant sentences of the page for each profile;
+a click scrolls to the sentence. After a search the popup offers to use the query as a new
+profile: Google, Google Scholar, Bing, DuckDuckGo, Brave, Ecosia, IEEE Xplore, ACM Digital
+Library, ACS Publications, Semantic Scholar, PubMed, CORE and BASE.
+
+Next steps are listed in [docs/plan/PLAN.md](docs/plan/PLAN.md). Data protection:
+[docs/store/privacy.md](docs/store/privacy.md).
 
 ## Queries
 
@@ -66,7 +72,7 @@ npm run build             # Chrome, output in dist/ (fetches the static model on
 npx playwright install chromium
 npm run test:e2e          # end-to-end tests with a tiny test model (dist-e2e/)
 python3 test/make_test_model.py  # regenerates that model (needs onnx and numpy)
-npm run build:firefox     # Firefox, output in dist-firefox/
+npm run build:firefox     # Firefox, output in dist-firefox/ (also fetches MiniLM, 135 MB)
 npm run package:firefox   # artifacts/semphasize-<version>.xpi (needs zip)
 ```
 
@@ -74,8 +80,10 @@ npm run package:firefox   # artifacts/semphasize-<version>.xpi (needs zip)
 
 The extension reads and changes the pages you visit (`<all_urls>`) to highlight terms.
 The text of pages never leaves the browser. The only request of the extension is the
-download of the model for refining. `offscreen` (Chrome only) and `wasm-unsafe-eval` are needed
-to run it.
+download of the model for refining, in Chrome only: the Firefox package contains the model.
+`offscreen` (Chrome only) and `wasm-unsafe-eval` are needed to run it, `sidePanel` (Chrome only)
+for the sidebar. Search queries are read from the address of result pages and need no
+further permission.
 
 ## Known limits
 

@@ -95,6 +95,7 @@ export class SemanticSearch {
           term: this.profiles.find((p) => p.id === match.profileId)?.phrases[match.termId] ?? "",
           priority: this.priority.get(match.profileId) ?? 0,
           level: toLevel(match.strength),
+          score: match.score,
         }));
       });
     });

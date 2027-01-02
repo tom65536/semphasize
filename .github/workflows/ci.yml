@@ -65,6 +65,12 @@ jobs:
           path: dist/
           if-no-files-found: error
 
+      - name: Cache the model for refining
+        uses: actions/cache@v4
+        with:
+          path: model-firefox
+          key: precise-model-${{ hashFiles('scripts/precise-model.mjs', 'src/models/multilingual.json') }}
+
       - name: Build and lint Firefox extension
         run: |
           npm run build:firefox
@@ -109,4 +115,4 @@ jobs:
             --target "$GITHUB_SHA" \
             --prerelease \
             --title "Semphasize ${version} (build ${GITHUB_RUN_NUMBER})" \
-            --notes "Unsigned development build for Firefox. Installation: see README."
+            --notes "Unsigned development build for Firefox. Installation: see README. Code: MIT. Bundled models: potion-multilingual-128M (MIT), paraphrase-multilingual-MiniLM-L12-v2 (Apache 2.0)."

@@ -287,49 +287,51 @@ Milestone: `phase-3-release`.
 
 Manifold Ranking ist verworfen: Der Aufbau des k-NN-Graphen wächst quadratisch mit der Zahl der Sätze, und dichte, wiederholte Textteile verdrängen einzelne passende Stellen.
 
-- [ ] `src/lib/ranking.ts` als pure, DOM-freie Funktion
-- [ ] BM25 mit den Sätzen der Seite als Korpus (k1 = 1,2, b = 0,75). Wörtliche Profile: jede Abfragezeile zählt als ein Begriff. Semantische Profile: die Wörter ihrer Phrasen als einfache Begriffe
-- [ ] Semantische Profile zusätzlich: Rangliste nach Kosinus-Score der Treffer (`score`, nicht `strength`)
-- [ ] Rangliste nach Dokumentstruktur: Überschriften und Hauptinhalt vor übrigem Text, Navigation, Seitenleiste und Fußzeile zuletzt
-- [ ] Reciprocal Rank Fusion der Ranglisten: `Σ 1 / (60 + Rang)`. Kandidaten sind nur Sätze mit Treffer; die Struktur ordnet sie, fügt aber keine hinzu
-- [ ] MMR über die besten 50 Kandidaten (λ ≈ 0,7, Relevanz = RRF-Wert geteilt durch den höchsten, Ähnlichkeit = Kosinus der statischen Embeddings); ergibt die Top-K pro Profil
+- [x] `src/lib/ranking.ts` als pure, DOM-freie Funktion
+- [x] BM25 mit den Sätzen der Seite als Korpus (k1 = 1,2, b = 0,75). Wörtliche Profile: jede Abfragezeile zählt als ein Begriff. Semantische Profile: die Wörter ihrer Phrasen als einfache Begriffe
+- [x] Semantische Profile zusätzlich: Rangliste nach Kosinus-Score der Treffer (`score`, nicht `strength`)
+- [x] Rangliste nach Dokumentstruktur: Überschriften und Hauptinhalt vor übrigem Text, Navigation, Seitenleiste und Fußzeile zuletzt
+- [x] Reciprocal Rank Fusion der Ranglisten: `Σ 1 / (60 + Rang)`. Kandidaten sind nur Sätze mit Treffer; die Struktur ordnet sie, fügt aber keine hinzu
+- [x] MMR über die besten 50 Kandidaten (λ ≈ 0,7, Relevanz = RRF-Wert geteilt durch den höchsten, Ähnlichkeit = Kosinus der statischen Embeddings); ergibt die Top-K pro Profil
 
 **Akzeptanzkriterien:**
-- [ ] Unit-Tests: seltener Begriff schlägt häufigen; zwei verschiedene Abfragezeilen schlagen die Wiederholung einer; von fast gleichen Sätzen steht nur einer oben, solange es andere Kandidaten gibt; Navigation steht hinter Hauptinhalt
-- [ ] Ranking ohne Berechnung der Embeddings < 100 ms für 3000 Sätze
+- [x] Unit-Tests: seltener Begriff schlägt häufigen; zwei verschiedene Abfragezeilen schlagen die Wiederholung einer; von fast gleichen Sätzen steht nur einer oben, solange es andere Kandidaten gibt; Navigation steht hinter Hauptinhalt
+- [x] Ranking ohne Berechnung der Embeddings < 100 ms für 3000 Sätze
 
 ## 3.2 Sidebar
-- [ ] Chrome `sidePanel` / Firefox `sidebar_action` hinter `compat.ts`
-- [ ] Snippet-Liste pro Profil (Profilfarbe, Chunk-Text), Klick scrollt zu `<mark>` + kurzer Flash
-- [ ] Debounced Re-Rank nach Rescan
-- [ ] Gesamtrelevanz pro Profil anzeigen (#5), als über Seiten vergleichbarer Wert. Annahme: semantisch der Mittelwert der fünf besten Kosinus-Scores, wörtlich der Anteil der Abfragezeilen mit Treffer
+- [x] Chrome `sidePanel` / Firefox `sidebar_action` hinter `compat.ts`
+- [x] Snippet-Liste pro Profil (Profilfarbe, Chunk-Text), Klick scrollt zu `<mark>` + kurzer Flash
+- [x] Debounced Re-Rank nach Rescan
+- [x] Gesamtrelevanz pro Profil anzeigen (#5), als über Seiten vergleichbarer Wert. Annahme: semantisch der Mittelwert der fünf besten Kosinus-Scores, wörtlich der Anteil der Abfragezeilen mit Treffer
 
 **Akzeptanzkriterien:**
-- [ ] E2E: richtige Top-Snippets, Scroll-to-Highlight funktioniert
+- [x] E2E: richtige Top-Snippets, Scroll-to-Highlight funktioniert
 
 ## 3.3 SERP-Query-Capture
-- [ ] `src/lib/serp.ts`: Engine-Tabelle (Google, Bing, DuckDuckGo, …) mit Query-Param-Matchern, optionale `host_permissions`
-- [ ] Popup-Vorschlag „… als Profil übernehmen", nur explizit, Dedupe gegen bestehende Profile
+- [x] `src/lib/serp.ts`: Engine-Tabelle (Google, Google Scholar, Bing, DuckDuckGo, Brave, Ecosia, IEEE Xplore, ACM, ACS, Semantic Scholar, PubMed, CORE, BASE) mit Query-Param-Matchern. Keine `host_permissions` nötig: das Content-Script liest die Adresse der Ergebnisseite
+- [x] Popup-Vorschlag „… als Profil übernehmen", nur explizit, Dedupe gegen bestehende Profile
 
 **Akzeptanzkriterien:**
-- [ ] Unit-Tests pro Engine; E2E auf SERP-Fixture
-- [ ] Es wird nie Seiteninhalt der SERP gelesen, nur URL-Parameter
+- [x] Unit-Tests pro Engine; E2E auf SERP-Fixture
+- [x] Es wird nie Seiteninhalt der SERP gelesen, nur URL-Parameter
 
 ## 3.4 Firefox-Port
 Baut auf dem Firefox-Build aus 1.8 auf.
 
-- [ ] Inference in Shared Worker statt Offscreen (via `compat.ts`)
-- [ ] Modell-Weights **im Paket bündeln** (AMO: keine Remote-Code-Ausführung), `web-ext run` Smoke-Test
-- [ ] Manifest-Logik getrennt je Ziel im Build
+- [ ] Inference in Shared Worker statt Offscreen (via `compat.ts`); bisher rechnet die Background-Seite (AGENTS.md 4.1)
+- [x] Modell-Weights **im Paket bündeln** (AMO: keine Remote-Code-Ausführung)
+- [ ] `web-ext run` Smoke-Test
+- [x] Manifest-Logik getrennt je Ziel im Build
 
 **Akzeptanzkriterien:**
-- [ ] Playwright-Suite auf Chromium + Firefox grün
-- [ ] AMO-Checkliste: keine Remote-Scripts, minimale Permissions dokumentiert
+- [ ] Playwright-Suite auf Chromium + Firefox grün (Playwright kann in Firefox keine Erweiterungen laden; bisher nur Chromium)
+- [x] AMO-Checkliste: keine Remote-Scripts, minimale Permissions dokumentiert
 
 ## 3.5 Release-Assets
-- [ ] Store-Listing-Texte (en, de), Screenshots, Icons, Datenschutz-Erklärung („keine Datenübertragung")
-- [ ] `CHANGELOG.md`, Versionen synchron in Manifest + `package.json`
-- [ ] LICENSE-Datei (GPLv3 lt. aktueller Entscheidung) + Lizenz-Hinweis auf Optionsseite; Model-Lizenz in Release Notes
+- [x] Store-Listing-Texte (en, de), Screenshots, Icons, Datenschutz-Erklärung („keine Datenübertragung")
+- [x] `CHANGELOG.md`, Versionen synchron in Manifest + `package.json`
+- [x] Lizenz-Hinweis auf Optionsseite; Model-Lizenz in Release Notes
+- [ ] LICENSE klären: im Repo liegt MIT, der Plan nannte GPLv3
 
 ---
 

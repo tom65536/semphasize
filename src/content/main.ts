@@ -9,13 +9,17 @@ import { extractKeywords, findKeywords } from "../lib/rake";
 import { countAlerts } from "../lib/stats";
 import { DEFAULT_KEYWORDS, loadData, STORAGE_KEY, type KeywordSettings } from "../lib/storage";
 import { ScrollMarkers } from "./markers";
+import { SearchCapture } from "./search-capture";
+import { SidebarSource } from "./snippets";
 import { SemanticSearch } from "./semantic";
 
 const DEBOUNCE_MS = 500;
 const SLICE_MS = 4;
 
 const highlighter = new Highlighter();
+const searchCapture = new SearchCapture(browser.storage.local);
 const markers = new ScrollMarkers(document);
+const sidebar = new SidebarSource((message) => browser.runtime.sendMessage(message));
 let profiles: Profile[] = [];
 let matcher: Matcher = createMatcher([], "en");
 let keywords: KeywordSettings = DEFAULT_KEYWORDS;
@@ -54,6 +58,8 @@ function write(change: () => void): void {
 }
 
 async function scan(run: number): Promise<void> {
+  // Result pages can change their address without being loaded again.
+  void searchCapture.capture(location.href);
   const started = performance.now();
   let slice = started;
   const pause = async (): Promise<boolean> => {
@@ -91,6 +97,7 @@ async function scan(run: number): Promise<void> {
   report(counts);
   // Only now, so that literal hits never wait for the model.
   semantic.request();
+  void browser.runtime.sendMessage({ protocolVersion: 1, type: "scanned" }).catch(() => undefined);
 }
 
 const language = () => detectLanguage(document.documentElement.lang);
@@ -106,10 +113,15 @@ function schedule(): void {
     .catch((error: unknown) => console.error(error));
 }
 
+function analyzePage() {
+  const segments = collectSegments(document.body, true);
+  const texts = segments.map((segment) => segment.text);
+  return { segments, ...analyze(texts, matcher, semantic.search(texts), profiles) };
+}
+
 function stats(): Stats {
-  const texts = collectSegments(document.body, true).map((segment) => segment.text);
   return {
-    counts: analyze(texts, matcher, semantic.search(texts), profiles).counts,
+    counts: analyzePage().counts,
     scanMs,
     refine: semantic.state,
   };
@@ -139,6 +151,8 @@ async function reload(): Promise<void> {
 browser.runtime.onMessage.addListener((message: unknown) => {
   if (!isContentRequest(message)) return undefined;
   if (message.type === "getStats") return Promise.resolve(stats());
+  if (message.type === "getSnippets") return sidebar.snippets(analyzePage(), profiles);
+  if (message.type === "reveal") return Promise.resolve(sidebar.reveal(message.index));
   // The state is read after the next scan knows what has to be refined.
   return semantic.refine().then(stats);
 });

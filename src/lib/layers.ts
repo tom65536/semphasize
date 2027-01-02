@@ -16,6 +16,8 @@ export interface Span {
   priority: number;
   /** Color intensity of a semantic hit, 0 to LEVELS - 1. */
   level?: number;
+  /** Cosine score of a semantic hit. */
+  score?: number;
 }
 
 /** A stretch of text with the same marks on every layer. */

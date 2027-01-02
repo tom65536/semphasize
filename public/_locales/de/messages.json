@@ -230,5 +230,45 @@
   },
   "eraserHint": {
     "message": "Entfernt Treffer anderer Profile."
+  },
+  "openSidebar": {
+    "message": "Treffer in der Seitenleiste"
+  },
+  "noProfiles": {
+    "message": "Kein aktives Suchprofil."
+  },
+  "noSnippets": {
+    "message": "Keine Treffer auf dieser Seite."
+  },
+  "sidebarUnavailable": {
+    "message": "Auf dieser Seite nicht verfügbar."
+  },
+  "relevance": {
+    "message": "Relevanz $VALUE$ %",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "adoptQuery": {
+    "message": "„$VALUE$“ als Profil übernehmen",
+    "placeholders": {
+      "value": {
+        "content": "$1"
+      }
+    }
+  },
+  "dismiss": {
+    "message": "Vorschlag verwerfen"
+  },
+  "refineHintBundled": {
+    "message": "Prüft diese Seite mit einem genaueren Modell."
+  },
+  "modelLoading": {
+    "message": "Modell wird geladen …"
+  },
+  "license": {
+    "message": "Semphasize ist freie Software unter der MIT-Lizenz, ohne jede Gewährleistung. Modelle: potion-multilingual-128M (MIT), paraphrase-multilingual-MiniLM-L12-v2 (Apache 2.0)."
   }
 }

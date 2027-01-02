@@ -1,4 +1,5 @@
-import { browser } from "../lib/compat";
+import { MODEL } from "../models";
+import { browser, openSidebar } from "../lib/compat";
 import { t } from "../lib/i18n";
 import type { Stats } from "../lib/messages";
 import { watchModel } from "../lib/model-status";
@@ -14,11 +15,14 @@ import {
 } from "../lib/profiles";
 import { regexHints } from "../lib/query/migrate";
 import { parseQuery, QueryError } from "../lib/query/parser";
+import { LAST_QUERY_KEY, parseLastQuery, queryToTerms } from "../lib/serp";
 import { loadData, saveProfiles } from "../lib/storage";
 
 const app = document.querySelector<HTMLElement>("#app")!;
 let profiles: Profile[] = [];
 let saving = Promise.resolve();
+/** Known before the click, which has to open the sidebar at once. */
+let windowId = 0;
 let statsTimer: ReturnType<typeof setTimeout> | undefined;
 let stopWatching: (() => void) | undefined;
 let pollTimer: ReturnType<typeof setTimeout> | undefined;
@@ -118,7 +122,8 @@ function stopModel(): void {
 /** Shows how far the page is, including the download on first use. */
 function showRefine(state: Stats["refine"]): void {
   refineButton.disabled = state === "running" || state === "done";
-  refineState.textContent = state === "off" ? t("refineHint") : t(`refine_${state}`);
+  refineState.textContent =
+    state === "off" ? t(MODEL.bundled ? "refineHintBundled" : "refineHint") : t(`refine_${state}`);
   if (state === "off" || state === "done") stopModel();
   else if (!stopWatching) {
     modelStatus.hidden = false;
@@ -289,28 +294,61 @@ function item(profile: Profile, index: number): Node {
   );
 }
 
-function add(): void {
+function add(terms: string[] = []): void {
   const used = new Set(profiles.map((profile) => profile.color));
   const color = COLOR_PRESETS.find((preset) => !used.has(preset)) ?? COLOR_PRESETS[0]!;
-  const profile = createProfile(crypto.randomUUID(), { color, priority: profiles.length });
+  const profile = createProfile(crypto.randomUUID(), { color, terms, priority: profiles.length });
   restructure([...profiles, profile]);
+}
+
+const sidebarButton = element("button", { type: "button", id: "sidebar" }, t("openSidebar"));
+sidebarButton.addEventListener("click", () => {
+  void openSidebar(windowId)
+    .then(() => window.close())
+    .catch((error: unknown) => console.error(error));
+});
+
+const suggestion = element("div", { className: "row", id: "suggestion", hidden: true });
+
+/** Offers the last web search as a profile; only a click creates it. */
+async function suggestQuery(): Promise<void> {
+  const stored = await browser.storage.local.get(LAST_QUERY_KEY);
+  const last = parseLastQuery(stored[LAST_QUERY_KEY]);
+  const terms = last && !last.handled ? queryToTerms(last.query) : [];
+  const exists = profiles.some((profile) => terms.every((term) => profile.terms.includes(term)));
+  suggestion.hidden = terms.length === 0 || exists;
+  if (suggestion.hidden) return;
+  const handled = (): void => {
+    suggestion.hidden = true;
+    void browser.storage.local.set({ [LAST_QUERY_KEY]: { ...last!, handled: true } });
+  };
+  suggestion.replaceChildren(
+    button(t("adoptQuery", last!.query), t("adoptQuery", last!.query), () => {
+      handled();
+      add(terms);
+    }),
+    button("×", t("dismiss"), handled),
+  );
 }
 
 function render(): void {
   app.replaceChildren(
     element("h1", {}, t("profiles")),
+    suggestion,
+    element("div", { className: "row" }, sidebarButton),
     refineRow,
     modelStatus,
     element("ol", {}, ...profiles.map(item)),
     element(
       "footer",
       {},
-      button(t("addProfile"), t("addProfile"), add),
+      button(t("addProfile"), t("addProfile"), () => add()),
       button(t("settings"), t("settings"), () => void browser.runtime.openOptionsPage()),
     ),
   );
   showModel();
   void showStats();
+  void suggestQuery();
 }
 
 async function showStats(): Promise<void> {
@@ -329,6 +367,7 @@ async function showStats(): Promise<void> {
 
 document.documentElement.lang = browser.i18n.getUILanguage();
 modelStatus.hidden = true;
+void browser.windows.getCurrent().then((current) => (windowId = current.id!));
 void loadData(browser.storage.local).then((data) => {
   profiles = data.profiles;
   render();

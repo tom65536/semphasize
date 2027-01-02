@@ -118,7 +118,7 @@ Validate all messages with a small schema guard (hand-written or Zod); fail clos
 | Purpose | Model | Where it comes from |
 |---|---|---|
 | First marks | `minishlab/potion-multilingual-128M` (static, MIT), cut to English and German tokens, 256 dimensions, 8 bit | built by `scripts/static-model.mjs`, part of the extension package |
-| Refine | `Xenova/paraphrase-multilingual-MiniLM-L12-v2` (q8, about 135 MB) | downloaded when the user first clicks "Refine" |
+| Refine | `Xenova/paraphrase-multilingual-MiniLM-L12-v2` (q8, about 135 MB) | Chrome downloads it when the user first clicks "Refine"; the Firefox package contains it (`scripts/precise-model.mjs`) |
 
 - Every download is pinned to a revision and verified with SHA-256 before first use: at build time in the script, at runtime with the values in `src/models/config.ts`.
 - Do not select tokens of the static model by their score when cutting it: frequent words were added with low scores.
@@ -159,7 +159,7 @@ The reference for syntax and tokenization is phase 1b in `docs/plan/PLAN.md` (fr
 
 - Use `browser.*` namespaced APIs via `compat.ts`; use `webextension-polyfill` only if needed, never raw `chrome.*` in shared code.
 - MV3 differences to handle explicitly: service worker lifetime (no long-running state; rehydrate from storage), `offscreen` document for inference, `host_permissions` opt-in on Firefox install.
-- Firefox review requirements (AMO): no remote code execution. The ONNX runtime and the static model **are bundled with the extension package**. Documented exception: the weights of the transformer model (data, no code) are too large for the package and are fetched only after the user clicks "Refine", with the size stated next to the button. Check this against the AMO rules before publishing.
+- Firefox review requirements (AMO): no remote code execution. The ONNX runtime and the static model **are bundled with the extension package**. The Firefox package also bundles the weights of the transformer model. Only the Chrome build fetches them, after the user clicks "Refine", with the size stated next to the button. Check the package size against the AMO limit before publishing.
 - Manifest: `content_scripts` run at `document_idle`; permissions limited to `storage`, `activeTab` (plus `scripting` for programmatic injection); the highlighting content script matches `<all_urls>` (approved 2026-12-30), used only to read and highlight page text locally; `sidePanel` (Chrome) / `sidebar_action` (Firefox) for the snippets sidebar; `host_permissions` for SERP hosts limited to query-parameter reading, declared as optional where possible; `offscreen` for the Chrome build only, via separate manifest logic in the build; the content security policy of extension pages allows `'wasm-unsafe-eval'` for the ONNX runtime.
 
 ## 6. Coding Standards

@@ -1,4 +1,5 @@
 import { isRecord } from "./profiles";
+import type { RankInput } from "./ranking";
 
 export interface SemanticProfile {
   id: string;
@@ -26,7 +27,14 @@ export type EngineRequest = {
   | { type: "modelStatus" }
   | { type: "clearCache" }
   | { type: "search"; profiles: SemanticProfile[]; chunks: string[] }
+  | ({ type: "rank"; topK: number } & RankInput)
 );
+
+export interface Snippet {
+  chunkIndex: number;
+  profileId: string;
+  score: number;
+}
 
 export type ModelStatus =
   | { status: "idle" }
@@ -34,9 +42,16 @@ export type ModelStatus =
   | { status: "ready" }
   | { status: "error"; message: string };
 
-export type SearchReply = ModelStatus & { matches?: SemanticMatch[] };
+export type SearchReply = ModelStatus & {
+  matches?: SemanticMatch[];
+  snippets?: Snippet[];
+  /** Overall relevance per profile id, 0 to 1. */
+  overall?: Record<string, number>;
+};
 
 export const MAX_CHUNKS = 256;
+/** Ranking needs all sentences of a page at once. */
+export const MAX_RANK_CHUNKS = 5000;
 
 const isStrings = (value: unknown, max: number): boolean =>
   Array.isArray(value) && value.length <= max && value.every((item) => typeof item === "string");
@@ -47,6 +62,25 @@ function isSemanticProfile(value: unknown): boolean {
     typeof value.id === "string" &&
     isStrings(value.phrases, 200) &&
     typeof value.threshold === "number"
+  );
+}
+
+function isRankProfile(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    (value.mode === "literal" || value.mode === "semantic") &&
+    isStrings(value.terms, 200)
+  );
+}
+
+function isRankMatch(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    Number.isInteger(value.chunkIndex) &&
+    typeof value.profileId === "string" &&
+    (value.term === undefined || typeof value.term === "string") &&
+    (value.score === undefined || typeof value.score === "number")
   );
 }
 
@@ -65,6 +99,17 @@ export function isEngineRequest(value: unknown): value is EngineRequest {
         Array.isArray(value.profiles) &&
         value.profiles.every(isSemanticProfile) &&
         isStrings(value.chunks, MAX_CHUNKS)
+      );
+    case "rank":
+      return (
+        isStrings(value.chunks, MAX_RANK_CHUNKS) &&
+        Array.isArray(value.structure) &&
+        value.structure.every((level) => level === 0 || level === 1 || level === 2) &&
+        Array.isArray(value.profiles) &&
+        value.profiles.every(isRankProfile) &&
+        Array.isArray(value.matches) &&
+        value.matches.every(isRankMatch) &&
+        Number.isInteger(value.topK)
       );
     default:
       return false;
