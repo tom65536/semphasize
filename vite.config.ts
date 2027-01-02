@@ -14,6 +14,7 @@ const firefoxManifest = {
   ),
   sidebar_action: {
     default_panel: sidePanel.default_path,
+    default_icon: manifest.icons["32"],
     default_title: "Semphasize",
     open_at_install: false,
   },

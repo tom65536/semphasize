@@ -19,6 +19,7 @@ text("legend", "keywords");
 text("#model-title", "model");
 text("#clear", "clearModel");
 text("#transfer-title", "transfer");
+text("#license", "license");
 text("label:has(#import) span", "importJson");
 exportButton.textContent = t("exportJson");
 

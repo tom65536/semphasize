@@ -63,14 +63,14 @@ export class SidebarSource {
         } else if (level < structure[index]!) {
           structure[index] = level;
           places[index] = place;
-        } else continue;
+        }
+        // The hits of a repeated sentence count only once.
+        if (!first) continue;
         for (const span of page.spans[i]!) {
           if (span.start >= chunk.end || span.end <= chunk.start) continue;
-          if (span.layer === "literal") {
-            matches.push({ chunkIndex: index, profileId: span.profileId!, term: span.term });
-          } else if (first) {
-            matches.push({ chunkIndex: index, profileId: span.profileId!, score: span.score });
-          }
+          const found = { chunkIndex: index, profileId: span.profileId! };
+          if (span.layer === "literal") matches.push({ ...found, term: span.term });
+          else matches.push({ ...found, score: span.score });
         }
       }
     });

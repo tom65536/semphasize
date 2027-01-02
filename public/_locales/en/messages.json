@@ -267,5 +267,8 @@
   },
   "modelLoading": {
     "message": "Loading the model …"
+  },
+  "license": {
+    "message": "Semphasize is free software under the MIT license, without any warranty. Models: potion-multilingual-128M (MIT), paraphrase-multilingual-MiniLM-L12-v2 (Apache 2.0)."
   }
 }
