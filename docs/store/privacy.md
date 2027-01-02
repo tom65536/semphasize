@@ -8,7 +8,8 @@ analytics. Text is processed on your device only.
 Stored locally in your browser:
 
 - your search profiles and settings;
-- the query of your last web search on Google, Bing or DuckDuckGo, read from the address of the
+- the query of your last search on Google, Google Scholar, Bing, DuckDuckGo, Brave, Ecosia, IEEE Xplore,
+  ACM Digital Library, Semantic Scholar, PubMed, CORE or BASE, read from the address of the
   result page, so that it can be offered as a profile. Only the last one is kept. Nothing is
   stored in private windows;
 - numeric representations (embeddings) of sentences checked with **Refine**, at most about 50 MB.
@@ -28,7 +29,8 @@ und keine Analyse. Texte werden nur auf deinem Gerät verarbeitet.
 Lokal im Browser gespeichert werden:
 
 - deine Suchprofile und Einstellungen;
-- die Anfrage deiner letzten Websuche bei Google, Bing oder DuckDuckGo, gelesen aus der Adresse
+- die Anfrage deiner letzten Suche bei Google, Google Scholar, Bing, DuckDuckGo, Brave, Ecosia,
+  IEEE Xplore, ACM Digital Library, Semantic Scholar, PubMed, CORE oder BASE, gelesen aus der Adresse
   der Ergebnisseite, damit sie als Profil angeboten werden kann. Nur die letzte bleibt erhalten.
   In privaten Fenstern wird nichts gespeichert;
 - Zahlenwerte (Embeddings) der mit **Nachschärfen** geprüften Sätze, höchstens etwa 50 MB.

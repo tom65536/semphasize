@@ -16,6 +16,15 @@ const ENGINES: readonly Engine[] = [
   { host: /^(www\.)?google\.(com|de|at|ch)$/, path: /^\/search$/, param: "q" },
   { host: /^(www\.)?bing\.com$/, path: /^\/search$/, param: "q" },
   { host: /^(www\.|html\.)?duckduckgo\.com$/, path: /^\/(html\/?)?$/, param: "q" },
+  { host: /^search\.brave\.com$/, path: /^\/search$/, param: "q" },
+  { host: /^(www\.)?ecosia\.org$/, path: /^\/search$/, param: "q" },
+  { host: /^scholar\.google\.(com|de|at|ch)$/, path: /^\/scholar$/, param: "q" },
+  { host: /^ieeexplore\.ieee\.org$/, path: /^\/search\/searchresult\.jsp$/, param: "queryText" },
+  { host: /^dl\.acm\.org$/, path: /^\/action\/doSearch$/, param: "AllField" },
+  { host: /^(www\.)?semanticscholar\.org$/, path: /^\/search$/, param: "q" },
+  { host: /^pubmed\.ncbi\.nlm\.nih\.gov$/, path: /^\/$/, param: "term" },
+  { host: /^core\.ac\.uk$/, path: /^\/search\/?$/, param: "q" },
+  { host: /^(www\.)?base-search\.net$/, path: /^\/Search\/Results$/, param: "lookfor" },
 ];
 
 export const LAST_QUERY_KEY = "semphasizeLastQuery";
@@ -33,7 +42,8 @@ export function extractQuery(address: string): string | undefined {
 
 /**
  * Query lines for a profile: every word on its own line, quoted phrases stay
- * together. Stop words, exclusions and operators such as `site:` are left out.
+ * together. Stop words, exclusions and operators such as `site:` are left out,
+ * as are the field names of literature databases.
  */
 export function queryToTerms(query: string): string[] {
   const terms: string[] = [];
@@ -41,12 +51,19 @@ export function queryToTerms(query: string): string[] {
     const term = words.join(" ").toLowerCase();
     if (term && !terms.includes(term)) terms.push(term);
   };
-  for (const [part, phrase] of query.matchAll(/"([^"]*)"|[^\s"]+/g)) {
+  const cleaned = query
+    // Exclusions: `-word`, `NOT word`, `-"a phrase"`; `site:` and `filetype:` only narrow.
+    .replace(/(^|[\s(])(-|NOT\s+)("[^"]*"|\([^)]*\)|[^\s()]+)/g, "$1")
+    .replace(/(^|\s)(site|filetype):\S+/g, "$1")
+    // Field names: `"All Metadata":x` (IEEE), `title:x` (ACM, CORE), `x[Title]` (PubMed).
+    .replace(/"[^"]*":|[\p{L}.]+:/gu, " ")
+    .replace(/\[[^\]]*\]/g, " ");
+  for (const [part, phrase] of cleaned.matchAll(/"([^"]*)"|[^\s"]+/g)) {
     if (phrase !== undefined) {
       add(phrase.match(WORD) ?? []);
       continue;
     }
-    if (part.startsWith("-") || part.includes(":") || part === "OR" || part === "AND") continue;
+    if (part === "OR" || part === "AND" || part === "NOT") continue;
     for (const word of part.match(WORD) ?? []) {
       const lower = word.toLowerCase();
       if (!STOP_WORDS.en.has(lower) && !STOP_WORDS.de.has(lower)) add([word]);

@@ -7,5 +7,5 @@
 - Eraser profiles, keyword highlighting, scroll bar markers, hit counts and alerts.
 - Import and export of profiles as JSON.
 - Sidebar with the most relevant sentences per profile (BM25, rank fusion, MMR).
-- The last web search can be adopted as a profile.
+- The last search (web search engines and literature databases) can be adopted as a profile.
 - Firefox package with the model for refining included.

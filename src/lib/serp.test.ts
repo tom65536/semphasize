@@ -9,6 +9,16 @@ describe("extractQuery", () => {
     "https://www.bing.com/search?q=solar+panels",
     "https://duckduckgo.com/?q=solar+panels&ia=web",
     "https://html.duckduckgo.com/html/?q=solar+panels",
+    "https://search.brave.com/search?q=solar+panels&source=web",
+    "https://www.ecosia.org/search?q=solar%20panels",
+    "https://scholar.google.de/scholar?hl=de&q=solar+panels",
+    "https://ieeexplore.ieee.org/search/searchresult.jsp?newsearch=true&queryText=solar%20panels",
+    "https://dl.acm.org/action/doSearch?AllField=solar+panels",
+    "https://www.semanticscholar.org/search?q=solar%20panels&sort=relevance",
+    "https://pubmed.ncbi.nlm.nih.gov/?term=solar+panels",
+    "https://core.ac.uk/search?q=solar%20panels",
+    "https://core.ac.uk/search/?q=solar%20panels",
+    "https://www.base-search.net/Search/Results?lookfor=solar+panels&type=all",
   ])("reads the query of %s", (url) => {
     expect(extractQuery(url)).toBe("solar panels");
   });
@@ -30,6 +40,14 @@ describe("queryToTerms", () => {
       "costs",
       "solar",
     ]);
+  });
+
+  it.each([
+    '("All Metadata":solar) AND ("Document Title":"heat pump") NOT ("Abstract":oil)',
+    'solar[Title] AND "heat pump"[tiab] NOT oil[mh]',
+    'title:solar AND abstract:"heat pump" -title:oil',
+  ])("leaves out the field names of %s", (query) => {
+    expect(queryToTerms(query)).toEqual(["solar", "heat pump"]);
   });
 
   it("only produces valid queries", () => {

@@ -16,7 +16,7 @@ Semphasize shows you where a page talks about what you are looking for.
   words that also find sentences with a similar meaning (English and German).
 - A sidebar lists the most relevant sentences and jumps to them.
 - Eraser profiles hide unwanted hits; hit counts and alerts on the toolbar icon.
-- Adopt your last web search as a profile.
+- Adopt your last web or literature search as a profile.
 - Private: no telemetry, no analytics, page text never leaves your browser.
 
 ## Deutsch
@@ -36,5 +36,5 @@ Semphasize zeigt dir, wo eine Seite von dem spricht, was du suchst.
   Englisch).
 - Eine Seitenleiste listet die relevantesten Sätze und springt zu ihnen.
 - Radierer-Profile blenden unerwünschte Treffer aus; Trefferzahlen und Hinweise am Symbol.
-- Die letzte Websuche als Profil übernehmen.
+- Die letzte Web- oder Literatursuche als Profil übernehmen.
 - Privat: keine Telemetrie, keine Analyse, Seitentexte verlassen den Browser nie.

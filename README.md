@@ -18,8 +18,9 @@ profiles that it overlaps are neither marked nor counted.
 
 In the settings, keywords of the current page can be highlighted in bold or all caps.
 The popup opens a **sidebar** with the most relevant sentences of the page for each profile;
-a click scrolls to the sentence. After a web search (Google, Bing, DuckDuckGo) the popup offers
-to use the query as a new profile.
+a click scrolls to the sentence. After a search the popup offers to use the query as a new
+profile: Google, Google Scholar, Bing, DuckDuckGo, Brave, Ecosia, IEEE Xplore, ACM Digital
+Library, Semantic Scholar, PubMed, CORE and BASE.
 
 Next steps are listed in [docs/plan/PLAN.md](docs/plan/PLAN.md). Data protection:
 [docs/store/privacy.md](docs/store/privacy.md).
