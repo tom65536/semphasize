@@ -5,7 +5,7 @@ import { MODEL, STATIC_MODEL } from "../models";
 import { browser } from "./compat";
 import { Engine, route } from "./engine";
 import { PRECISE_FULL_SCORE, STATIC_FULL_SCORE, staticThreshold } from "./thresholds";
-import { loadBundledFiles, loadModelFiles, unzipJson } from "./model-store";
+import { loadModelFiles, unzipJson } from "./model-store";
 import { createModel } from "./onnx-model";
 import { createStaticModel } from "./static-model";
 import { VectorCache } from "./vector-cache";
@@ -48,10 +48,6 @@ export function createEngine() {
     modelId: MODEL.id,
     fullScore: PRECISE_FULL_SCORE,
     async load(onProgress) {
-      if (MODEL.bundled) {
-        const base = browser.runtime.getURL("/");
-        return createModel(MODEL, await loadBundledFiles(MODEL, base, fetch.bind(globalThis)));
-      }
       const cache = await caches.open(CACHE_NAME);
       const data = await loadModelFiles(
         MODEL,

@@ -72,7 +72,7 @@ npm run build             # Chrome, output in dist/ (fetches the static model on
 npx playwright install chromium
 npm run test:e2e          # end-to-end tests with a tiny test model (dist-e2e/)
 python3 test/make_test_model.py  # regenerates that model (needs onnx and numpy)
-npm run build:firefox     # Firefox, output in dist-firefox/ (also fetches MiniLM, 135 MB)
+npm run build:firefox     # Firefox, output in dist-firefox/
 npm run package:firefox   # artifacts/semphasize-<version>.xpi (needs zip)
 ```
 
@@ -80,7 +80,7 @@ npm run package:firefox   # artifacts/semphasize-<version>.xpi (needs zip)
 
 The extension reads and changes the pages you visit (`<all_urls>`) to highlight terms.
 The text of pages never leaves the browser. The only request of the extension is the
-download of the model for refining, in Chrome only: the Firefox package contains the model.
+download of the model for refining.
 `offscreen` (Chrome only) and `wasm-unsafe-eval` are needed to run it, `sidePanel` (Chrome only)
 for the sidebar. Search queries are read from the address of result pages and need no
 further permission.

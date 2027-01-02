@@ -1,4 +1,3 @@
-import { MODEL } from "../models";
 import { browser, openSidebar } from "../lib/compat";
 import { t } from "../lib/i18n";
 import type { Stats } from "../lib/messages";
@@ -122,8 +121,7 @@ function stopModel(): void {
 /** Shows how far the page is, including the download on first use. */
 function showRefine(state: Stats["refine"]): void {
   refineButton.disabled = state === "running" || state === "done";
-  refineState.textContent =
-    state === "off" ? t(MODEL.bundled ? "refineHintBundled" : "refineHint") : t(`refine_${state}`);
+  refineState.textContent = state === "off" ? t("refineHint") : t(`refine_${state}`);
   if (state === "off" || state === "done") stopModel();
   else if (!stopWatching) {
     modelStatus.hidden = false;

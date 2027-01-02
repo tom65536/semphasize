@@ -14,10 +14,9 @@ Stored locally in your browser:
   stored in private windows;
 - numeric representations (embeddings) of sentences checked with **Refine**, at most about 50 MB.
 
-Network access: in Chrome, the first click on **Refine** downloads the language model (about
-135 MB) from huggingface.co. The usual connection data, such as your IP address, reaches that
-server; no page content or search terms are sent. The Firefox package contains the model and
-downloads nothing.
+Network access: the first click on **Refine** downloads the language model (about 135 MB) from
+huggingface.co. The usual connection data, such as your IP address, reaches that server; no page
+content or search terms are sent.
 
 Removing the extension deletes the stored data.
 
@@ -35,9 +34,8 @@ Lokal im Browser gespeichert werden:
   In privaten Fenstern wird nichts gespeichert;
 - Zahlenwerte (Embeddings) der mit **Nachschärfen** geprüften Sätze, höchstens etwa 50 MB.
 
-Netzzugriffe: In Chrome lädt der erste Klick auf **Nachschärfen** das Sprachmodell (ca. 135 MB)
-von huggingface.co. Dieser Server erhält die üblichen Verbindungsdaten wie deine IP-Adresse;
-Seiteninhalte oder Suchbegriffe werden nicht gesendet. Das Firefox-Paket enthält das Modell und
-lädt nichts nach.
+Netzzugriffe: Der erste Klick auf **Nachschärfen** lädt das Sprachmodell (ca. 135 MB) von
+huggingface.co. Dieser Server erhält die üblichen Verbindungsdaten wie deine IP-Adresse;
+Seiteninhalte oder Suchbegriffe werden nicht gesendet.
 
 Beim Entfernen der Erweiterung werden die gespeicherten Daten gelöscht.
