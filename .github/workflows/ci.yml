@@ -110,3 +110,16 @@ jobs:
             --prerelease \
             --title "Semphasize ${version} (build ${GITHUB_RUN_NUMBER})" \
             --notes "Unsigned development build for Firefox. Installation: see README. Code: MIT. Bundled model: potion-multilingual-128M (MIT). Downloaded on demand: paraphrase-multilingual-MiniLM-L12-v2 (Apache 2.0)."
+
+  probe:
+    name: Probe GLiNER (temporary)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run --config vitest.probe.config.ts --disableConsoleIntercept
