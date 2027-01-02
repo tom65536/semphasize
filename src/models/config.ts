@@ -17,6 +17,8 @@ export interface ModelConfig {
   padId: number;
   /** Part of the extension package: nothing is downloaded. */
   bundled?: boolean;
+  /** A bundled model is cut into files of at most this size. */
+  partBytes?: number;
 }
 
 export interface StaticConfig {
@@ -53,4 +55,5 @@ export const BUNDLED_MULTILINGUAL: ModelConfig = {
   ...MULTILINGUAL,
   baseUrl: "model/precise/",
   bundled: true,
+  partBytes: multilingual.partBytes,
 };

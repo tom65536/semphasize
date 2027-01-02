@@ -52,8 +52,13 @@ export async function loadBundledFiles(
     if (!response.ok) throw new Error(`Missing model file ${path}`);
     return response;
   };
+  const parts = Math.ceil(config.model.bytes / config.partBytes!);
   const [model, tokenizer, tokenizerConfig] = await Promise.all([
-    read(config.model.path).then((response) => response.arrayBuffer()),
+    Promise.all(
+      Array.from({ length: parts }, (_, i) =>
+        read(`${config.model.path}.part${i}`).then((response) => response.arrayBuffer()),
+      ),
+    ).then((data) => new Blob(data).arrayBuffer()),
     read(`${config.tokenizer.path}.gz`).then(unzipJson),
     read(config.tokenizerConfig.path).then((response) => response.json()),
   ]);
