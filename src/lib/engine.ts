@@ -20,22 +20,19 @@ export interface EngineOptions {
   fullScore: number;
 }
 
-/** Holds the only model instance and answers the requests of all tabs. */
-export class Engine {
-  private model: Model | undefined;
-  private state: ModelStatus = { status: "idle" };
-  private phrases = new Map<string, Float32Array>();
-  /** Inference runs one request at a time. */
+/** Holds one instance of a model: loads it once and runs one request at a time. */
+export class ModelHolder<T> {
+  model: T | undefined;
+  state: ModelStatus = { status: "idle" };
   private queue: Promise<unknown> = Promise.resolve();
 
-  constructor(private readonly options: EngineOptions) {}
+  constructor(private readonly load: (onProgress: (fraction: number) => void) => Promise<T>) {}
 
   /** Starts loading the model if necessary and reports how far it is. */
-  ensureModel(): ModelStatus {
+  ensure(): ModelStatus {
     if (this.state.status === "idle" || this.state.status === "error") {
       this.state = { status: "downloading", progress: 0 };
-      void this.options
-        .load((progress) => (this.state = { status: "downloading", progress }))
+      void this.load((progress) => (this.state = { status: "downloading", progress }))
         .then((model) => {
           this.model = model;
           this.state = { status: "ready" };
@@ -47,33 +44,52 @@ export class Engine {
     return this.state;
   }
 
+  /** Answers once the model is there. A failed download is only retried on request. */
+  async use<R extends SearchReply>(work: (model: T) => Promise<R>): Promise<SearchReply> {
+    const state = this.state.status === "error" ? this.state : this.ensure();
+    if (state.status !== "ready") return state;
+    const run = this.queue.then(() => work(this.model!));
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  reset(): ModelStatus {
+    this.model = undefined;
+    return (this.state = { status: "idle" });
+  }
+}
+
+/** Compares sentences with the phrases of the profiles, for all tabs. */
+export class Engine {
+  private readonly holder: ModelHolder<Model>;
+  private phrases = new Map<string, Float32Array>();
+
+  constructor(private readonly options: EngineOptions) {
+    this.holder = new ModelHolder((onProgress) => options.load(onProgress));
+  }
+
+  ensureModel(): ModelStatus {
+    return this.holder.ensure();
+  }
+
   async handle(request: EngineRequest): Promise<SearchReply> {
     switch (request.type) {
       case "modelStatus":
-        return this.state;
+        return this.holder.state;
       case "ensureModel":
         return this.ensureModel();
       case "clearCache":
         await this.options.cache.clear();
         await this.options.removeModel();
-        this.model = undefined;
         this.phrases.clear();
-        return (this.state = { status: "idle" });
-      case "search": {
-        // A failed download is only retried on request, not by every page change.
-        const state = this.state.status === "error" ? this.state : this.ensureModel();
-        if (state.status !== "ready") return state;
-        const run = this.queue.then(() => this.search(request));
-        this.queue = run.catch(() => undefined);
-        return { status: "ready", matches: await run };
-      }
-      case "rank": {
-        const state = this.state.status === "error" ? this.state : this.ensureModel();
-        if (state.status !== "ready") return state;
-        const run = this.queue.then(() => this.rank(request));
-        this.queue = run.catch(() => undefined);
-        return run;
-      }
+        return this.holder.reset();
+      case "search":
+        return this.holder.use(async () => ({
+          status: "ready",
+          matches: await this.search(request),
+        }));
+      case "rank":
+        return this.holder.use(() => this.rank(request));
     }
   }
 
@@ -84,7 +100,7 @@ export class Engine {
     const missing = texts.map((_, i) => i).filter((i) => !known[i]);
     for (let from = 0; from < missing.length; from += BATCH_SIZE) {
       const batch = missing.slice(from, from + BATCH_SIZE);
-      const vectors = await this.model!.embed(batch.map((i) => texts[i]!));
+      const vectors = await this.holder.model!.embed(batch.map((i) => texts[i]!));
       batch.forEach((index, i) => (known[index] = vectors[i]!));
       await cache.set(batch.map((index, i) => ({ key: keys[index]!, vector: vectors[i]! })));
     }
@@ -98,7 +114,9 @@ export class Engine {
     for (const { profileId, candidates, overall: value } of rankCandidates(request)) {
       overall[profileId] = value;
       if (candidates.length === 0) continue;
-      const vectors = await this.model!.embed(candidates.map((c) => request.chunks[c.chunkIndex]!));
+      const vectors = await this.holder.model!.embed(
+        candidates.map((c) => request.chunks[c.chunkIndex]!),
+      );
       const relevance = candidates.map((c) => c.relevance);
       for (const i of diversify(relevance, vectors, request.topK)) {
         const { chunkIndex, relevance: score } = candidates[i]!;
@@ -116,7 +134,7 @@ export class Engine {
       (phrase) => !this.phrases.has(phrase),
     );
     if (wanted.length > 0) {
-      const vectors = await this.model!.embed(wanted);
+      const vectors = await this.holder.model!.embed(wanted);
       wanted.forEach((phrase, i) => this.phrases.set(phrase, vectors[i]!));
     }
 
@@ -143,8 +161,18 @@ export class Engine {
   }
 }
 
-/** Static embeddings answer at once, the precise model only when asked to. */
-export function route(fast: Engine, precise: Engine) {
-  return (request: EngineRequest): Promise<SearchReply> =>
-    (request.precise || request.type === "clearCache" ? precise : fast).handle(request);
+/** Static embeddings answer at once, the other models only when asked to. */
+export function route(
+  fast: Engine,
+  precise: Engine,
+  category: { handle(request: EngineRequest): Promise<SearchReply> },
+) {
+  return async (request: EngineRequest): Promise<SearchReply> => {
+    if (request.type === "clearCache") {
+      await category.handle(request);
+      return precise.handle(request);
+    }
+    if (request.category) return category.handle(request);
+    return (request.precise ? precise : fast).handle(request);
+  };
 }

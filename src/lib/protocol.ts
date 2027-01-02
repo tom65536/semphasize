@@ -15,6 +15,9 @@ export interface SemanticMatch {
   score: number;
   /** How far the score is above the threshold, from 0 to 1. */
   strength: number;
+  /** Range within the chunk, if the hit is only a part of it. */
+  start?: number;
+  end?: number;
 }
 
 export type EngineRequest = {
@@ -22,6 +25,8 @@ export type EngineRequest = {
   target: "background" | "offscreen";
   /** The slower, more accurate model instead of the static embeddings. */
   precise?: boolean;
+  /** The model that finds passages of a category. */
+  category?: boolean;
 } & (
   | { type: "ensureModel" }
   | { type: "modelStatus" }
@@ -89,6 +94,7 @@ export function isEngineRequest(value: unknown): value is EngineRequest {
   if (!isRecord(value) || value.protocolVersion !== 1) return false;
   if (value.target !== "background" && value.target !== "offscreen") return false;
   if (value.precise !== undefined && typeof value.precise !== "boolean") return false;
+  if (value.category !== undefined && typeof value.category !== "boolean") return false;
   switch (value.type) {
     case "ensureModel":
     case "modelStatus":

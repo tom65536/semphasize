@@ -55,7 +55,7 @@ describe("storage", () => {
 
   it("migrates unversioned data", () => {
     expect(migrate([a]).profiles).toHaveLength(1);
-    expect(migrate([a]).schemaVersion).toBe(5);
+    expect(migrate([a]).schemaVersion).toBe(6);
     expect(
       migrate({ schemaVersion: 2, profiles: [{ ...a, terms: ["C++"] }] }).profiles[0]?.terms,
     ).toEqual(["/C\\+\\+/"]);

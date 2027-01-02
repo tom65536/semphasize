@@ -8,7 +8,7 @@ Core behavior modeled on **HighlightThis**: user-defined highlight word lists ar
 
 Product-critical features (keep these first-class in the architecture):
 
-1. **Multiple simultaneous search profiles.** Any number of highlighting profiles (word lists / queries), each with its own color and settings, are highlighted at once, each in its own color. A profile is a first-class entity: `Profile {id, color, terms, mode: 'literal'|'semantic', stemming, caseSensitive, threshold, enabled, priority}`. Profiles have no name. `stemming` and `caseSensitive` apply to term-based (`literal`) highlighting only; `threshold` applies to `semantic` only. For `literal` profiles every entry of `terms` is one query in the syntax of section 4.10; the entries are alternatives. Styling follows section 4.8. Overlapping matches resolve by profile priority (user-configurable order), never by random DOM order.
+1. **Multiple simultaneous search profiles.** Any number of highlighting profiles (word lists / queries), each with its own color and settings, are highlighted at once, each in its own color. A profile is a first-class entity: `Profile {id, color, terms, mode: 'literal'|'semantic', method: 'similarity'|'category', stemming, caseSensitive, threshold, enabled, priority}`. Profiles have no name. `stemming` and `caseSensitive` apply to term-based (`literal`) highlighting only; `threshold` applies to `semantic` only. For `literal` profiles every entry of `terms` is one query in the syntax of section 4.10; the entries are alternatives. Styling follows section 4.8. Overlapping matches resolve by profile priority (user-configurable order), never by random DOM order.
 2. **Search-query capture.** The extension offers to adopt the query from the user's last web search (Google, Bing, DuckDuckGo, etc., detected via a content script on the SERP) as a new highlighting profile. This is an explicit user action (suggestion in the popup), never automatic. Extract the query from SERP URL parameters (`q`, `p`, `text`, …) with a per-engine matcher table in `src/lib/serp.ts`.
 3. **Relevant-snippets sidebar.** A sidebar (Chrome: side panel; Firefox: `sidebar_action`) shows the most relevant snippets of the current page for each active profile, clickable to scroll to the highlighted passage. Snippet ranking combines BM25, Reciprocal Rank Fusion and Maximal Marginal Relevance (section 4.5). Implement in `src/lib/ranking.ts` as a pure, DOM-free function.
 
@@ -78,7 +78,9 @@ Messages (JSON, versioned with `protocolVersion: 1`). Engine requests carry `tar
 - `{type:'modelStatus'}` → the same reply without starting anything.
 - `{type:'search', profiles: {id, phrases, threshold}[], chunks: string[]}` (at most 256 chunks) → `{status, matches?: {chunkIndex, profileId, termId, score}[]}` (one pass for all profiles, batched).
 - `{type:'rank', chunks: string[], matches: [...], topK: number}` → `{snippets: {chunkIndex, profileId, score}[]}` (phase 3, ranking of section 4.5, runs where the embeddings live).
-- `{type:'clearCache'}` → deletes the downloaded model and the cached embeddings.
+- `{type:'clearCache'}` → deletes the downloaded models and the cached embeddings.
+
+With `category: true` a request goes to the category model: `phrases` are category names, and matches carry `start` and `end` within the chunk.
 
 Popup → content script: `getStats`, `refine`. Content script → background: `badge`.
 
@@ -119,6 +121,7 @@ Validate all messages with a small schema guard (hand-written or Zod); fail clos
 |---|---|---|
 | First marks | `minishlab/potion-multilingual-128M` (static, MIT), cut to English and German tokens, 256 dimensions, 8 bit | built by `scripts/static-model.mjs`, part of the extension package |
 | Refine | `Xenova/paraphrase-multilingual-MiniLM-L12-v2` (q8, about 135 MB) | downloaded when the user first clicks "Refine" |
+| Categories | `DakeraAI/gliner-x-small-int8` (GLiNER, Apache 2.0, about 205 MB; approved 2027-01-02) | downloaded when a category profile is first active; the size is stated in the method selector |
 
 - Every download is pinned to a revision and verified with SHA-256 before first use: at build time in the script, at runtime with the values in `src/models/config.ts`.
 - Do not select tokens of the static model by their score when cutting it: frequent words were added with low scores.
@@ -204,7 +207,7 @@ The reference for syntax and tokenization is phase 1b in `docs/plan/PLAN.md` (fr
 
 - Adding new permissions, host permission patterns, or SERP engine hosts.
 - Changing the model, quantization, or adding a remote fetch of model weights.
-- Any change to data collection or network egress (currently: none besides the model download from huggingface.co on "Refine").
+- Any change to data collection or network egress (currently: none besides the model downloads from huggingface.co).
 - Publishing to AMO / Chrome Web Store.
 - Modifying AGENTS.md
 

@@ -176,10 +176,13 @@
     "message": "Model for refining"
   },
   "modelDownloading": {
-    "message": "Downloading model (about 135 MB): $VALUE$ %",
+    "message": "Downloading model (about $SIZE$ MB): $VALUE$ %",
     "placeholders": {
-      "value": {
+      "size": {
         "content": "$1"
+      },
+      "value": {
+        "content": "$2"
       }
     }
   },
@@ -263,6 +266,18 @@
     "message": "Dismiss suggestion"
   },
   "license": {
-    "message": "Semphasize is free software under the MIT license, without any warranty. Models: potion-multilingual-128M (MIT), paraphrase-multilingual-MiniLM-L12-v2 (Apache 2.0)."
+    "message": "Semphasize is free software under the MIT license, without any warranty. Models: potion-multilingual-128M (MIT), paraphrase-multilingual-MiniLM-L12-v2 (Apache 2.0), gliner-x-small (Apache 2.0)."
+  },
+  "method": {
+    "message": "Method"
+  },
+  "methodSimilarity": {
+    "message": "Similarity"
+  },
+  "methodCategory": {
+    "message": "Category (downloads about 205 MB once)"
+  },
+  "categories": {
+    "message": "Categories (one per line), e.g. person"
   }
 }

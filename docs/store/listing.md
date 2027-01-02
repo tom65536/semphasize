@@ -15,6 +15,7 @@ Semphasize shows you where a page talks about what you are looking for.
 - Search terms with wildcards, distance operators and regular expressions, or phrases in plain
   words that also find sentences with a similar meaning (English and German).
 - A sidebar lists the most relevant sentences and jumps to them.
+- Find passages of a category, such as persons or chemical compounds.
 - Eraser profiles hide unwanted hits; hit counts and alerts on the toolbar icon.
 - Adopt your last web or literature search as a profile.
 - Private: no telemetry, no analytics, page text never leaves your browser.
@@ -35,6 +36,7 @@ Semphasize zeigt dir, wo eine Seite von dem spricht, was du suchst.
   Formulierungen in eigenen Worten, die auch Sätze mit ähnlicher Bedeutung finden (Deutsch und
   Englisch).
 - Eine Seitenleiste listet die relevantesten Sätze und springt zu ihnen.
+- Textstellen einer Kategorie finden, etwa Personen oder chemische Verbindungen.
 - Radierer-Profile blenden unerwünschte Treffer aus; Trefferzahlen und Hinweise am Symbol.
 - Die letzte Web- oder Literatursuche als Profil übernehmen.
 - Privat: keine Telemetrie, keine Analyse, Seitentexte verlassen den Browser nie.

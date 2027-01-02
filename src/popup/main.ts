@@ -10,7 +10,10 @@ import {
   sortByPriority,
   type Profile,
   type ProfileAlert,
+  DEFAULT_CATEGORY_THRESHOLD,
+  DEFAULT_THRESHOLD,
   type ProfileMode,
+  type SemanticMethod,
 } from "../lib/profiles";
 import { regexHints } from "../lib/query/migrate";
 import { parseQuery, QueryError } from "../lib/query/parser";
@@ -33,6 +36,14 @@ const PRESETS = [
   ["presetBalanced", 0.45],
   ["presetBroad", 0.35],
 ] as const;
+const CATEGORY_PRESETS = [
+  ["presetStrict", 0.7],
+  ["presetBalanced", DEFAULT_CATEGORY_THRESHOLD],
+  ["presetBroad", 0.35],
+] as const;
+
+const categoryStatus = element("p", { id: "category-model", role: "status", hidden: true });
+let stopCategory: (() => void) | undefined;
 
 function element<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -101,15 +112,26 @@ const refineButton = element("button", { type: "button", id: "refine" });
 const refineState = element("span", { id: "refine-state", role: "status" });
 const refineRow = element("div", { className: "row", id: "refine-row" }, refineButton, refineState);
 
-const needsModel = (): boolean =>
+const uses = (method: SemanticMethod): boolean =>
   profiles.some(
-    (profile) => profile.enabled && profile.mode === "semantic" && profile.terms.length > 0,
+    (profile) =>
+      profile.enabled &&
+      profile.mode === "semantic" &&
+      profile.method === method &&
+      profile.terms.length > 0,
   );
+const needsModel = (): boolean => uses("similarity");
 
 /** Refining is offered where hits by meaning exist. */
 function showModel(): void {
   refineRow.hidden = !needsModel();
   if (!needsModel()) stopModel();
+  categoryStatus.hidden = !uses("category");
+  if (uses("category")) stopCategory ??= watchModel(categoryStatus, false, "category");
+  else {
+    stopCategory?.();
+    stopCategory = undefined;
+  }
 }
 
 function stopModel(): void {
@@ -162,7 +184,26 @@ function modeSelect(profile: Profile): Node {
   return element("label", {}, `${t("mode")} `, select);
 }
 
-/** Query options for literal profiles, the threshold for semantic ones. */
+/** Both methods score on their own scale, so the threshold starts over. */
+function methodSelect(profile: Profile): Node {
+  const select = element(
+    "select",
+    { className: "method" },
+    element("option", { value: "similarity" }, t("methodSimilarity")),
+    element("option", { value: "category" }, t("methodCategory")),
+  );
+  select.value = profile.method;
+  select.addEventListener("change", () => {
+    const method = select.value as SemanticMethod;
+    const threshold = method === "category" ? DEFAULT_CATEGORY_THRESHOLD : DEFAULT_THRESHOLD;
+    restructure(
+      profiles.map((other) => (other.id === profile.id ? { ...other, method, threshold } : other)),
+    );
+  });
+  return element("label", {}, `${t("method")} `, select);
+}
+
+/** Query options for literal profiles, method and threshold for semantic ones. */
 function options(profile: Profile): Node {
   const { id } = profile;
   if (profile.mode === "literal") {
@@ -175,17 +216,23 @@ function options(profile: Profile): Node {
       ),
     );
   }
+  const presets = profile.method === "category" ? CATEGORY_PRESETS : PRESETS;
   const select = element(
     "select",
     { className: "threshold" },
-    ...PRESETS.map(([label, value]) => element("option", { value: String(value) }, t(label))),
+    ...presets.map(([label, value]) => element("option", { value: String(value) }, t(label))),
   );
-  const nearest = [...PRESETS].sort(
+  const nearest = [...presets].sort(
     (a, b) => Math.abs(a[1] - profile.threshold) - Math.abs(b[1] - profile.threshold),
   )[0]!;
   select.value = String(nearest[1]);
   select.addEventListener("change", () => update(id, { threshold: Number(select.value) }));
-  return element("div", { className: "row" }, element("label", {}, `${t("threshold")} `, select));
+  return element(
+    "div",
+    { className: "row" },
+    methodSelect(profile),
+    element("label", {}, `${t("threshold")} `, select),
+  );
 }
 
 function item(profile: Profile, index: number): Node {
@@ -222,7 +269,7 @@ function item(profile: Profile, index: number): Node {
   const literal = profile.mode === "literal";
   const problems = element("ul", { className: "problems", role: "status" });
   if (literal) showProblems(problems, profile.terms.join("\n"));
-  const label = t(literal ? "terms" : "phrases");
+  const label = t(literal ? "terms" : profile.method === "category" ? "categories" : "phrases");
 
   const terms = element("textarea", {
     rows: 3,
@@ -336,6 +383,7 @@ function render(): void {
     element("div", { className: "row" }, sidebarButton),
     refineRow,
     modelStatus,
+    categoryStatus,
     element("ol", {}, ...profiles.map(item)),
     element(
       "footer",
