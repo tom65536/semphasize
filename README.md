@@ -13,6 +13,13 @@ Highlights several search profiles at once. A profile works in one of two modes:
   checks the page again with a more accurate model (MiniLM), which is downloaded once
   (about 135 MB, from huggingface.co) on first use.
 
+By meaning, a profile can also look for **categories** instead of similar sentences: each line
+names one (for example *person* or *chemical compound*), and only the passages found are marked.
+This uses GLiNER
+([gliner-x-small, 8 bit](https://huggingface.co/DakeraAI/gliner-x-small-int8), Apache 2.0), which
+is downloaded once (about 205 MB) when such a profile is first used. It is slow: about 0.2 s per
+sentence, so the hits of a long page appear step by step.
+
 A profile can be an **eraser** (⌫ next to the colors): it marks nothing, and hits of other
 profiles that it overlaps are neither marked nor counted.
 
@@ -80,7 +87,7 @@ npm run package:firefox   # artifacts/semphasize-<version>.xpi (needs zip)
 
 The extension reads and changes the pages you visit (`<all_urls>`) to highlight terms.
 The text of pages never leaves the browser. The only request of the extension is the
-download of the model for refining.
+download of the models for refining and for categories.
 `offscreen` (Chrome only) and `wasm-unsafe-eval` are needed to run it, `sidePanel` (Chrome only)
 for the sidebar. Search queries are read from the address of result pages and need no
 further permission.

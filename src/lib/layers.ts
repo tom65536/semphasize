@@ -1,4 +1,5 @@
-export type Layer = "literal" | "semantic" | "keyword";
+/** `entity` is a passage of a category; it looks like a semantic hit. */
+export type Layer = "literal" | "semantic" | "entity" | "keyword";
 
 export const LEVELS = 4;
 
@@ -26,6 +27,7 @@ export interface Piece {
   end: number;
   literal?: Span;
   semantic?: Span;
+  entity?: Span;
   keyword?: Span;
 }
 
@@ -45,7 +47,7 @@ function resolve(spans: readonly Span[]): Span[] {
 
 /** Cuts overlapping layers into pieces that can each become one mark. */
 export function toPieces(spans: readonly Span[]): Piece[] {
-  const layers: Layer[] = ["literal", "semantic", "keyword"];
+  const layers: Layer[] = ["literal", "semantic", "entity", "keyword"];
   const resolved = layers.flatMap((layer) => resolve(spans.filter((s) => s.layer === layer)));
   const cuts = [...new Set(resolved.flatMap((span) => [span.start, span.end]))].sort(
     (a, b) => a - b,
@@ -55,6 +57,11 @@ export function toPieces(spans: readonly Span[]): Piece[] {
     const piece: Piece = { start: cuts[i]!, end: cuts[i + 1]! };
     for (const span of resolved) {
       if (span.start <= piece.start && span.end >= piece.end) piece[span.layer] = span;
+    }
+    // The narrower hit of a category counts where it lies inside a similar sentence.
+    if (piece.entity) {
+      piece.semantic = piece.entity;
+      delete piece.entity;
     }
     if (piece.literal || piece.semantic || piece.keyword) pieces.push(piece);
   }

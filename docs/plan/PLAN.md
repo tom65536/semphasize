@@ -342,19 +342,19 @@ Milestone: `phase-3b-gliner`. Setzt Phase 2 voraus.
 **Ziel:** Je semantischem Profil zwischen „Ähnlichkeit" (Embedding und Kosinus) und „Kategorie" (GLiNER) wählen.
 
 ## 3b.1 Modell und Freigabe
-- [ ] Vor Beginn: mehrsprachiges GLiNER-Modell (en, de) nach Größe, Lizenz und Laufzeit auswählen; Download nach AGENTS.md 11 freigeben lassen
-- [ ] Prüfen, ob `gliner.js` zu Manifest V3, der vorhandenen `onnxruntime-web`-Version und `npm audit` passt; sonst das Modell direkt ansteuern
+- [x] Vor Beginn: mehrsprachiges GLiNER-Modell (en, de) nach Größe, Lizenz und Laufzeit auswählen; Download nach AGENTS.md 11 freigeben lassen: `DakeraAI/gliner-x-small-int8` (freigegeben am 02.01.2027)
+- [x] Prüfen, ob `gliner.js` zu Manifest V3, der vorhandenen `onnxruntime-web`-Version und `npm audit` passt; sonst das Modell direkt ansteuern
 
 ## 3b.2 Modus und Markierung
-- [ ] Profilfeld für das Verfahren (`similarity` | `category`) mit Migration; Auswahl im Popup
-- [ ] Im Kategorie-Modus ist jede Zeile eine Kategorie (z. B. „Person", „Chemische Verbindung")
-- [ ] Markiert werden die erkannten Textstellen (nicht ganze Sätze), nur mit Hintergrundfarbe
-- [ ] Eigene Schwellen, am gewählten Modell gemessen
-- [ ] Modell erst laden, wenn ein Kategorie-Profil aktiv ist; gleiche Regeln wie bisher (lokal, SHA-256, Fortschritt, löschbar)
+- [x] Profilfeld für das Verfahren (`similarity` | `category`) mit Migration; Auswahl im Popup
+- [x] Im Kategorie-Modus ist jede Zeile eine Kategorie (z. B. „Person", „Chemische Verbindung")
+- [x] Markiert werden die erkannten Textstellen (nicht ganze Sätze), nur mit Hintergrundfarbe
+- [x] Eigene Schwellen, am gewählten Modell gemessen
+- [x] Modell erst laden, wenn ein Kategorie-Profil aktiv ist; gleiche Regeln wie bisher (lokal, SHA-256, Fortschritt, löschbar)
 
 **Akzeptanzkriterien:**
-- [ ] E2E mit kleinem Testmodell; Prüfung mit dem echten Modell (en, de) in der CI
-- [ ] Ohne Kategorie-Profil kein zusätzlicher Download
+- [x] E2E mit kleinem Testmodell; Prüfung mit dem echten Modell (en, de) in der CI
+- [x] Ohne Kategorie-Profil kein zusätzlicher Download
 
 ---
 

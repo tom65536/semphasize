@@ -34,3 +34,19 @@ export function chunkText(text: string, minLength = MIN_CHUNK_LENGTH): Chunk[] {
   }
   return chunks;
 }
+
+/**
+ * For every position in the text of a chunk the position in the paragraph:
+ * the chunk text has single spaces where the paragraph has runs of white space.
+ */
+export function chunkOffsets(paragraph: string, chunk: Chunk): number[] {
+  const offsets: number[] = [];
+  let space = false;
+  for (let i = chunk.start; i < chunk.end; i++) {
+    const blank = /\s/.test(paragraph[i]!);
+    if (!blank || !space) offsets.push(i);
+    space = blank;
+  }
+  offsets.push(chunk.end);
+  return offsets;
+}

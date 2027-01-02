@@ -8,11 +8,12 @@ import * as ort from "onnxruntime-web/wasm";
 import { expect, it } from "vitest";
 import { chunkText } from "../src/lib/embedder";
 import { loadModelFiles } from "../src/lib/model-store";
+import { createGliner } from "../src/lib/gliner-model";
 import { createModel } from "../src/lib/onnx-model";
 import { createStaticModel } from "../src/lib/static-model";
 import { staticThreshold } from "../src/lib/thresholds";
 import { cosine } from "../src/lib/similarity";
-import { MULTILINGUAL, STATIC } from "../src/models/config";
+import { GLINER_SMALL, MULTILINGUAL, STATIC } from "../src/models/config";
 import { TOPICS } from "./eval/topics";
 
 /** [phrase of a profile, sentence, should it be marked?] */
@@ -150,4 +151,46 @@ it("finds related sentences with the static embeddings", async () => {
     });
     console.log("static topics", threshold.toFixed(2), parts.join(" | "));
   }
+});
+
+it("finds passages of categories in German and English", { timeout: 900_000 }, async () => {
+  const stored = new Map<string, Response>();
+  const cache = {
+    match: async (url: RequestInfo | URL) => stored.get(String(url))?.clone(),
+    put: async (url: RequestInfo | URL, response: Response) =>
+      void stored.set(String(url), response),
+  };
+  const data = await loadModelFiles(GLINER_SMALL, { cache, fetch }, () => undefined);
+  let started = performance.now();
+  const model = await createGliner(GLINER_SMALL, data);
+  console.log("gliner load ms", Math.round(performance.now() - started));
+
+  const labels = ["Person", "Organisation", "Ort", "chemical compound"];
+  const cases: [string, [string, string][]][] = [
+    [
+      "Angela Merkel besuchte am Dienstag das Werk von Siemens in München.",
+      [
+        ["Angela Merkel", "Person"],
+        ["Siemens", "Organisation"],
+        ["München", "Ort"],
+      ],
+    ],
+    [
+      "Marie Curie isolated radium chloride at the University of Paris.",
+      [
+        ["Marie Curie", "Person"],
+        ["radium chloride", "chemical compound"],
+        ["University of Paris", "Organisation"],
+      ],
+    ],
+  ];
+  started = performance.now();
+  for (const [text, expected] of cases) {
+    const found = (await model.find(text, labels, 0.5)).map((entity) => [
+      text.slice(entity.start, entity.end),
+      labels[entity.label],
+    ]);
+    expect(found).toEqual(expected);
+  }
+  console.log("gliner ms per sentence", Math.round((performance.now() - started) / cases.length));
 });

@@ -47,7 +47,9 @@ export async function loadModelFiles(
   storage: Storage,
   onProgress: (fraction: number) => void,
 ): Promise<ModelData> {
-  const files = [config.model, config.tokenizer, config.tokenizerConfig];
+  const files = [config.model, config.tokenizer, config.tokenizerConfig].filter(
+    (file) => file !== undefined,
+  );
   const total = files.reduce((sum, file) => sum + file.bytes, 0);
   let done = 0;
   const advance = (bytes: number): void => onProgress(Math.min((done += bytes) / total, 1));
@@ -70,6 +72,6 @@ export async function loadModelFiles(
   return {
     model: new Uint8Array(model!),
     tokenizer: json(tokenizer!),
-    tokenizerConfig: json(tokenizerConfig!),
+    tokenizerConfig: tokenizerConfig ? json(tokenizerConfig) : {},
   };
 }

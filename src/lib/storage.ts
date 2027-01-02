@@ -9,7 +9,7 @@ import {
 import { termToQuery } from "./query/migrate";
 
 export const STORAGE_KEY = "semphasize";
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 /** The part of `browser.storage.local` that is used here. */
 export interface StorageArea {
@@ -84,6 +84,16 @@ const migrations: Record<number, (data: Record<string, unknown>) => Record<strin
     profiles: Array.isArray(data.profiles)
       ? data.profiles.map((profile: unknown) =>
           isRecord(profile) ? { eraser: false, ...profile } : profile,
+        )
+      : data.profiles,
+  }),
+  // Version 6 added the category method of semantic profiles.
+  5: (data) => ({
+    ...data,
+    schemaVersion: 6,
+    profiles: Array.isArray(data.profiles)
+      ? data.profiles.map((profile: unknown) =>
+          isRecord(profile) ? { method: "similarity", ...profile } : profile,
         )
       : data.profiles,
   }),

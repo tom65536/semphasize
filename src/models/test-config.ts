@@ -1,4 +1,4 @@
-import type { ModelConfig } from "./config";
+import type { CategoryConfig, ModelConfig } from "./config";
 
 /** Written by `test/make_test_model.py`, only used by the end-to-end tests. */
 export const TEST_MODEL: ModelConfig = {
@@ -21,4 +21,22 @@ export const TEST_MODEL: ModelConfig = {
   },
   maxTokens: 128,
   padId: 0,
+};
+
+export const TEST_CATEGORY_MODEL: CategoryConfig = {
+  id: "test-category-model",
+  baseUrl: "http://127.0.0.1:4173/model/",
+  model: {
+    path: "gliner.onnx",
+    bytes: 1056,
+    sha256: "0fadad802c1a9006053b4fd78eec7b6c905056b99bc1a18d0a3a938dbbd1b9d0",
+  },
+  tokenizer: {
+    path: "gliner_tokenizer.json",
+    bytes: 829,
+    sha256: "5e4e039c8871dd03ba871782b0d7f6cebded52182fe4fb0c3029997179839abe",
+  },
+  maxTokens: 512,
+  padId: 0,
+  maxWidth: 12,
 };

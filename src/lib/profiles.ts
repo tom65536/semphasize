@@ -1,4 +1,6 @@
 export type ProfileMode = "literal" | "semantic";
+/** How a semantic profile finds hits: similar sentences, or passages of a category. */
+export type SemanticMethod = "similarity" | "category";
 export type ProfileAlert = "off" | "hit" | "noHit";
 
 export interface Profile {
@@ -9,6 +11,8 @@ export interface Profile {
   eraser: boolean;
   terms: string[];
   mode: ProfileMode;
+  /** Only used by `semantic` profiles. */
+  method: SemanticMethod;
   stemming: boolean;
   caseSensitive: boolean;
   /** Cosine threshold, only used by `semantic` profiles. */
@@ -21,6 +25,8 @@ export interface Profile {
 }
 
 export const DEFAULT_THRESHOLD = 0.45;
+/** Categories are scored by another model with its own scale. */
+export const DEFAULT_CATEGORY_THRESHOLD = 0.5;
 export const MIN_THRESHOLD = 0.3;
 export const MAX_THRESHOLD = 0.9;
 export const COLOR_PRESETS = ["#e8590c", "#1971c2", "#2f9e44", "#c2255c", "#7048e8", "#f08c00"];
@@ -32,6 +38,7 @@ export function createProfile(id: string, overrides: Partial<Omit<Profile, "id">
     eraser: false,
     terms: [],
     mode: "literal",
+    method: "similarity",
     stemming: false,
     caseSensitive: false,
     threshold: DEFAULT_THRESHOLD,
@@ -60,6 +67,7 @@ export function parseProfile(value: unknown): Profile | null {
     eraser,
     terms,
     mode,
+    method,
     stemming,
     caseSensitive,
     threshold,
@@ -72,6 +80,7 @@ export function parseProfile(value: unknown): Profile | null {
   if (typeof eraser !== "boolean") return null;
   if (!Array.isArray(terms) || !terms.every((term) => typeof term === "string")) return null;
   if (mode !== "literal" && mode !== "semantic") return null;
+  if (method !== "similarity" && method !== "category") return null;
   if (typeof stemming !== "boolean" || typeof caseSensitive !== "boolean") return null;
   if (typeof threshold !== "number" || !(threshold >= MIN_THRESHOLD && threshold <= MAX_THRESHOLD))
     return null;
@@ -84,6 +93,7 @@ export function parseProfile(value: unknown): Profile | null {
     eraser,
     terms: normalizeTerms(terms),
     mode,
+    method,
     stemming,
     caseSensitive,
     threshold,

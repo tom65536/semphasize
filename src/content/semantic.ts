@@ -1,4 +1,4 @@
-import { chunkText, type Chunk } from "../lib/embedder";
+import { chunkOffsets, chunkText, type Chunk } from "../lib/embedder";
 import { toLevel, type Span } from "../lib/layers";
 import type { Profile } from "../lib/profiles";
 import type { SearchReply, SemanticMatch, SemanticProfile } from "../lib/protocol";
@@ -8,6 +8,10 @@ const FAST_SIZE = 256;
 const PRECISE_SIZE = 32;
 /** The static model is ready almost at once, a download takes longer. */
 const FAST_RETRY_MS = 200;
+/** Categories take about 0.2 s per sentence, so hits appear in small steps. */
+const CATEGORY_SIZE = 8;
+/** Names also stand in short blocks, such as table cells. */
+const CATEGORY_MIN_LENGTH = 3;
 const PRECISE_RETRY_MS = 2000;
 
 export interface SemanticResult {
@@ -22,6 +26,12 @@ export type RefineState = "off" | "running" | "done" | "failed";
 export class SemanticSearch {
   private profiles: SemanticProfile[] = [];
   private priority = new Map<string, number>();
+  private categories: SemanticProfile[] = [];
+  /** Passages of categories, by sentence. */
+  private entities = new Map<string, SemanticMatch[]>();
+  private missingEntities: string[] = [];
+  private categoryBusy = false;
+  private categoryFailed = false;
   /** Results of the static embeddings; replaced by precise ones on request. */
   private fast = new Map<string, SemanticMatch[]>();
   private precise = new Map<string, SemanticMatch[]>();
@@ -41,7 +51,13 @@ export class SemanticSearch {
     const semantic = profiles.filter(
       (profile) => profile.enabled && profile.mode === "semantic" && profile.terms.length > 0,
     );
-    this.profiles = semantic.map(({ id, terms, threshold }) => ({ id, phrases: terms, threshold }));
+    const request = ({ id, terms, threshold }: Profile) => ({ id, phrases: terms, threshold });
+    this.profiles = semantic.filter((p) => p.method === "similarity").map(request);
+    this.categories = semantic.filter((p) => p.method === "category").map(request);
+    this.entities.clear();
+    this.missingEntities = [];
+    this.categoryBusy = false;
+    this.categoryFailed = false;
     this.priority = new Map(semantic.map((profile) => [profile.id, profile.priority]));
     this.fast.clear();
     this.precise.clear();
@@ -78,34 +94,70 @@ export class SemanticSearch {
   search(paragraphs: readonly string[]): SemanticResult {
     const missing = new Set<string>();
     const unrefined = new Set<string>();
-    const spans = paragraphs.map((text) => {
-      if (this.profiles.length === 0) return [];
-      return chunkText(text).flatMap((chunk: Chunk) => {
-        if (this.refining && !this.precise.has(chunk.text)) unrefined.add(chunk.text);
-        const matches = this.precise.get(chunk.text) ?? this.fast.get(chunk.text);
-        if (!matches) {
-          missing.add(chunk.text);
-          return [];
-        }
-        return matches.map((match) => ({
-          start: chunk.start,
-          end: chunk.end,
-          layer: "semantic" as const,
-          profileId: match.profileId,
-          term: this.profiles.find((p) => p.id === match.profileId)?.phrases[match.termId] ?? "",
-          priority: this.priority.get(match.profileId) ?? 0,
-          level: toLevel(match.strength),
-          score: match.score,
-        }));
-      });
-    });
+    const missingEntities = new Set<string>();
+    const spans = paragraphs.map((text) => [
+      ...this.sentenceSpans(text, missing, unrefined),
+      ...this.entitySpans(text, missingEntities),
+    ]);
     this.missing = [...missing];
     this.unrefined = [...unrefined];
-    return { spans, complete: missing.size === 0 };
+    this.missingEntities = [...missingEntities];
+    return { spans, complete: missing.size === 0 && missingEntities.size === 0 };
+  }
+
+  private sentenceSpans(text: string, missing: Set<string>, unrefined: Set<string>): Span[] {
+    if (this.profiles.length === 0) return [];
+    return chunkText(text).flatMap((chunk: Chunk) => {
+      if (this.refining && !this.precise.has(chunk.text)) unrefined.add(chunk.text);
+      const matches = this.precise.get(chunk.text) ?? this.fast.get(chunk.text);
+      if (!matches) {
+        missing.add(chunk.text);
+        return [];
+      }
+      return matches.map((match) =>
+        this.span(match, this.profiles, "semantic", chunk.start, chunk.end),
+      );
+    });
+  }
+
+  private entitySpans(text: string, missing: Set<string>): Span[] {
+    if (this.categories.length === 0) return [];
+    return chunkText(text, CATEGORY_MIN_LENGTH).flatMap((chunk) => {
+      const matches = this.entities.get(chunk.text);
+      if (!matches) {
+        missing.add(chunk.text);
+        return [];
+      }
+      if (matches.length === 0) return [];
+      const offsets = chunkOffsets(text, chunk);
+      return matches.map((match) =>
+        this.span(match, this.categories, "entity", offsets[match.start!]!, offsets[match.end!]!),
+      );
+    });
+  }
+
+  private span(
+    match: SemanticMatch,
+    profiles: SemanticProfile[],
+    layer: "semantic" | "entity",
+    start: number,
+    end: number,
+  ): Span {
+    return {
+      start,
+      end,
+      layer,
+      profileId: match.profileId,
+      term: profiles.find((p) => p.id === match.profileId)?.phrases[match.termId] ?? "",
+      priority: this.priority.get(match.profileId) ?? 0,
+      level: toLevel(match.strength),
+      score: match.score,
+    };
   }
 
   /** Asks for the next chunks, unless the tab is hidden. Unknown ones come first. */
   request(): void {
+    this.requestEntities();
     if (this.busy || document.hidden) return;
     const precise = this.missing.length === 0;
     const chunks = precise
@@ -114,6 +166,50 @@ export class SemanticSearch {
     if (chunks.length === 0 || (precise && this.failed)) return;
     this.busy = true;
     void this.fetch(chunks, precise, this.version);
+  }
+
+  private requestEntities(): void {
+    if (this.categoryBusy || this.categoryFailed || document.hidden) return;
+    const chunks = this.missingEntities.slice(0, CATEGORY_SIZE);
+    if (chunks.length === 0) return;
+    this.categoryBusy = true;
+    void this.fetchEntities(chunks, this.version);
+  }
+
+  private async fetchEntities(chunks: string[], version: number): Promise<void> {
+    let reply: SearchReply | undefined;
+    try {
+      reply = (await this.send({
+        protocolVersion: 1,
+        target: "background",
+        category: true,
+        type: "search",
+        profiles: this.categories,
+        chunks,
+      })) as SearchReply | undefined;
+    } catch (error) {
+      console.error(error);
+    }
+    if (version !== this.version) return;
+    if (reply?.status === "downloading") {
+      setTimeout(() => {
+        if (version !== this.version) return;
+        this.categoryBusy = false;
+        this.requestEntities();
+      }, PRECISE_RETRY_MS);
+      return;
+    }
+    this.categoryBusy = false;
+    const matches = reply?.status === "ready" ? reply.matches : undefined;
+    // A change of the profiles or a new page tries again.
+    if (!matches) return void (this.categoryFailed = true);
+    chunks.forEach((chunk, index) =>
+      this.entities.set(
+        chunk,
+        matches.filter((match) => match.chunkIndex === index),
+      ),
+    );
+    this.changed();
   }
 
   private async fetch(chunks: string[], precise: boolean, version: number): Promise<void> {

@@ -82,3 +82,85 @@ files["static/embeddings.bin"] = scales.astype("<f4").tobytes() + values.tobytes
 for name, data in files.items():
     (OUT / name).write_bytes(data)
     print(name, len(data), hashlib.sha256(data).hexdigest())
+
+# A stand-in for GLiNER: it takes every "automobile" for a hit of the first category.
+ENTITY, WIDTH = len(vocab), 12
+words_vocab = dict(vocab)
+special = [
+    {"id": ENTITY + i, "content": content, "single_word": False, "lstrip": False,
+     "rstrip": False, "normalized": False, "special": True}
+    for i, content in enumerate(["<<ENT>>", "<<SEP>>", "</s>"])
+]
+tokenizer = json.loads(files["tokenizer.json"])
+tokenizer["added_tokens"] = special
+tokenizer["model"]["vocab"] = words_vocab
+
+
+def constant(name, values, kind=numpy.int64):
+    return numpy_helper.from_array(numpy.array(values, dtype=kind), name)
+
+
+def node(op, inputs, output, **attributes):
+    return helper.make_node(op, inputs, [output], **attributes)
+
+
+category = helper.make_graph(
+    [
+        # The first token of every word.
+        node("Greater", ["words_mask", "zero"], "starts"),
+        node("Compress", ["input_ids", "starts_flat"], "first"),
+        node("Reshape", ["starts", "minus"], "starts_flat"),
+        # [words, width, categories]: 10 for the searched word alone, else -10.
+        node("Equal", ["first", "target"], "is_target"),
+        node("Cast", ["is_target"], "by_word", to=TensorProto.FLOAT),
+        node("Unsqueeze", ["by_word", "last_axes"], "words3"),
+        node("Equal", ["input_ids", "entity"], "is_entity"),
+        node("Cast", ["is_entity"], "entities", to=TensorProto.INT64),
+        node("ReduceSum", ["entities"], "labels", keepdims=0),
+        node("Range", ["zero", "labels", "one"], "label_index"),
+        node("Equal", ["label_index", "zero"], "first_label"),
+        node("Cast", ["first_label"], "by_label", to=TensorProto.FLOAT),
+        node("Mul", ["words3", "by_width"], "by_span"),
+        node("Mul", ["by_span", "by_label"], "hit"),
+        node("Mul", ["hit", "twenty"], "scaled"),
+        node("Sub", ["scaled", "ten"], "scores"),
+        node("Unsqueeze", ["scores", "zero_axis"], "logits"),
+    ],
+    "category",
+    [
+        helper.make_tensor_value_info("input_ids", TensorProto.INT64, [1, "sequence"]),
+        helper.make_tensor_value_info("words_mask", TensorProto.INT64, [1, "sequence"]),
+    ],
+    [helper.make_tensor_value_info("logits", TensorProto.FLOAT, [1, "words", WIDTH, "labels"])],
+    [
+        constant("zero", 0),
+        constant("one", 1),
+        constant("minus", [-1]),
+        constant("target", vocab["automobile"]),
+        constant("entity", ENTITY),
+        constant("zero_axis", [0]),
+        constant("last_axes", [1, 2]),
+        constant("by_width", [[1.0]] + [[0.0]] * (WIDTH - 1), numpy.float32),
+        constant("twenty", 20.0, numpy.float32),
+        constant("ten", 10.0, numpy.float32),
+    ],
+)
+# Nodes must be listed after the nodes they depend on.
+ordered, known = [], {"input_ids", "words_mask", *(t.name for t in category.initializer)}
+pending = list(category.node)
+while pending:
+    ready = next(n for n in pending if all(i in known for i in n.input))
+    pending.remove(ready)
+    ordered.append(ready)
+    known.update(ready.output)
+del category.node[:]
+category.node.extend(ordered)
+model = helper.make_model(category, opset_imports=[helper.make_opsetid("", 17)])
+model.ir_version = 9
+onnx.checker.check_model(model)
+for name, data in {
+    "gliner.onnx": model.SerializeToString(),
+    "gliner_tokenizer.json": json.dumps(tokenizer).encode(),
+}.items():
+    (OUT / name).write_bytes(data)
+    print(name, len(data), hashlib.sha256(data).hexdigest())

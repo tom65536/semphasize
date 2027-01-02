@@ -1,7 +1,9 @@
 import * as ort from "onnxruntime-web/wasm";
 import wasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 import mjsUrl from "onnxruntime-web/ort-wasm-simd-threaded.mjs?url";
-import { MODEL, STATIC_MODEL } from "../models";
+import { CATEGORY_MODEL, MODEL, STATIC_MODEL } from "../models";
+import { CategoryEngine } from "./category-engine";
+import { createGliner } from "./gliner-model";
 import { browser } from "./compat";
 import { Engine, route } from "./engine";
 import { PRECISE_FULL_SCORE, STATIC_FULL_SCORE, staticThreshold } from "./thresholds";
@@ -59,5 +61,11 @@ export function createEngine() {
     cache: new VectorCache(),
     removeModel: async () => void (await caches.delete(CACHE_NAME)),
   });
-  return route(fast, precise);
+  const category = new CategoryEngine(async (onProgress) => {
+    const cache = await caches.open(CACHE_NAME);
+    const storage = { cache, fetch: fetch.bind(globalThis) };
+    const data = await loadModelFiles(CATEGORY_MODEL, storage, onProgress);
+    return createGliner(CATEGORY_MODEL, data);
+  });
+  return route(fast, precise, category);
 }
