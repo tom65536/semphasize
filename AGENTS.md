@@ -10,7 +10,7 @@ Product-critical features (keep these first-class in the architecture):
 
 1. **Multiple simultaneous search profiles.** Any number of highlighting profiles (word lists / queries), each with its own color and settings, are highlighted at once, each in its own color. A profile is a first-class entity: `Profile {id, color, terms, mode: 'literal'|'semantic', stemming, caseSensitive, threshold, enabled, priority}`. Profiles have no name. `stemming` and `caseSensitive` apply to term-based (`literal`) highlighting only; `threshold` applies to `semantic` only. For `literal` profiles every entry of `terms` is one query in the syntax of section 4.10; the entries are alternatives. Styling follows section 4.8. Overlapping matches resolve by profile priority (user-configurable order), never by random DOM order.
 2. **Search-query capture.** The extension offers to adopt the query from the user's last web search (Google, Bing, DuckDuckGo, etc., detected via a content script on the SERP) as a new highlighting profile. This is an explicit user action (suggestion in the popup), never automatic. Extract the query from SERP URL parameters (`q`, `p`, `text`, …) with a per-engine matcher table in `src/lib/serp.ts`.
-3. **Relevant-snippets sidebar.** A sidebar (Chrome: side panel; Firefox: `sidebar_action`) shows the most relevant snippets of the current page for each active profile, clickable to scroll to the highlighted passage. Snippet ranking uses **Manifold Ranking** (graph-based semi-supervised ranking over the chunk similarity graph), so ranking considers both the match score to the profile terms AND the document context: scores propagate along the k-NN similarity graph, weighted by chunk centrality to the document's overall focus. Implement in `src/lib/ranking.ts` as a pure, DOM-free function.
+3. **Relevant-snippets sidebar.** A sidebar (Chrome: side panel; Firefox: `sidebar_action`) shows the most relevant snippets of the current page for each active profile, clickable to scroll to the highlighted passage. Snippet ranking combines BM25, Reciprocal Rank Fusion and Maximal Marginal Relevance (section 4.5). Implement in `src/lib/ranking.ts` as a pure, DOM-free function.
 
 Hard requirements:
 
@@ -43,7 +43,7 @@ src/
     query/          # parser, tokenizer, term patterns, evaluator, migration of plain terms
     profiles.ts     # Profile entity, priority-based conflict resolution
     serp.ts         # SERP engine table, query extraction from URL params
-    ranking.ts      # Manifold Ranking over chunk similarity graph (pure, DOM-free)
+    ranking.ts      # BM25, rank fusion and MMR for the sidebar (pure, DOM-free)
     embedder.ts     # sentence chunking
     engine.ts       # holds a model, answers requests, routes fast / precise
     engine-host.ts  # builds the static and the transformer engine
@@ -53,7 +53,7 @@ src/
     vector-cache.ts # embeddings in IndexedDB (LRU)
     thresholds.ts   # score scale of the static embeddings
     layers.ts       # combines literal, semantic and keyword marks
-    similarity.ts   # cosine similarity, top-k, k-NN graph construction
+    similarity.ts   # cosine similarity
     storage.ts      # storage wrapper (browser.* / chrome.* compat)
     compat.ts       # WebExtension API normalization
   models/           # model config (never commit model weights)
@@ -77,7 +77,7 @@ Messages (JSON, versioned with `protocolVersion: 1`). Engine requests carry `tar
 - `{type:'ensureModel'}` → starts loading, replies `{status:'idle'|'downloading'|'ready'|'error'}`.
 - `{type:'modelStatus'}` → the same reply without starting anything.
 - `{type:'search', profiles: {id, phrases, threshold}[], chunks: string[]}` (at most 256 chunks) → `{status, matches?: {chunkIndex, profileId, termId, score}[]}` (one pass for all profiles, batched).
-- `{type:'rank', chunks: string[], matches: [...], topK: number}` → `{snippets: {chunkIndex, profileId, score}[]}` (phase 3, Manifold Ranking, runs where the embeddings live).
+- `{type:'rank', chunks: string[], matches: [...], topK: number}` → `{snippets: {chunkIndex, profileId, score}[]}` (phase 3, ranking of section 4.5, runs where the embeddings live).
 - `{type:'clearCache'}` → deletes the downloaded model and the cached embeddings.
 
 Popup → content script: `getStats`, `refine`. Content script → background: `badge`.
@@ -101,13 +101,12 @@ Validate all messages with a small schema guard (hand-written or Zod); fail clos
 - Cache chunk embeddings of the transformer model in IndexedDB keyed by `hash(modelId + chunk)`. Cap cache at ~50 MB, LRU eviction. Static embeddings are cheaper to compute than to look up.
 - Batch embedding requests (batch size 8–16) to amortize session overhead.
 
-### 4.5 Manifold Ranking for the snippets sidebar
+### 4.5 Ranking for the snippets sidebar
 
-- Build a k-NN similarity graph over the page's chunk embeddings (k ≈ 5–10, cosine weights, symmetrized).
-- Seed scores from chunk-to-profile match scores (literal hits and semantic similarities, normalized); other chunks start at 0.
-- Iterate the ranking propagation `s ← α·W·s + (1−α)·y` (α ≈ 0.9, ~20–50 iterations or until convergence < 1e−4) so that chunks similar to well-matching chunks gain score even without direct term hits. This lets the document's overall focus influence the summary: snippets in passages related to the topic outrank isolated keyword hits.
-- Return the top-K chunks per profile to the sidebar; each entry shows the chunk text, its profile color, and scrolls to and briefly flashes the corresponding `<mark>` on click.
-- Re-rank debounced after each re-scan; ranking on 300 chunks must stay < 100 ms (dense ops or sparse matrix in plain JS, no worker required).
+- BM25 with the sentences of the page as corpus; semantic profiles are also ranked by cosine score, and all candidates by document structure.
+- Fuse the ranked lists with Reciprocal Rank Fusion, then pick the top-K per profile with Maximal Marginal Relevance, so that near duplicates do not fill the list. Details: phase 3.1 in `docs/plan/PLAN.md`.
+- Each sidebar entry shows the chunk text and its profile color, and scrolls to and briefly flashes the corresponding `<mark>` on click.
+- Re-rank debounced after each re-scan; ranking without embedding must stay < 100 ms for 3000 chunks (plain JS, no worker required).
 
 ### 4.6 SERP query capture
 
@@ -183,7 +182,7 @@ The reference for syntax and tokenization is phase 1b in `docs/plan/PLAN.md` (fr
 
 ## 8. Testing
 
-- Unit tests for the query syntax (every operator and wildcard), chunking, regex escaping, cosine similarity, Manifold Ranking (convergence, ranking quality on a synthetic corpus, performance budget), profile priority conflict resolution, SERP query extraction per engine, storage migrations (Vitest).
+- Unit tests for the query syntax (every operator and wildcard), chunking, regex escaping, cosine similarity, ranking (quality on a synthetic corpus, performance budget), profile priority conflict resolution, SERP query extraction per engine, storage migrations (Vitest).
 - E2E: fixture pages with known terms and near-synonyms; assert literal and semantic highlights both appear, that multiple profiles highlight simultaneously in their distinct colors, and that nothing appears when semantic is disabled. Sidebar test: correct snippets, scroll-to-highlight on click.
 - Cross-browser: run the suite on Chromium and Firefox via Playwright before any release commit.
 - Add a smoke test that the extension package loads in Firefox with `web-ext run` without remote-code warnings.

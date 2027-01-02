@@ -282,18 +282,27 @@ Milestone: `phase-2b-eraser`. Setzt Phase 2 voraus.
 
 Milestone: `phase-3-release`.
 
-## 3.1 Manifold Ranking
-- [ ] `src/lib/ranking.ts`: k-NN-Graph (k 5–10, symmetrisiert), Propagation `s ← α·W·s + (1−α)·y`, α ≈ 0.9, Konvergenz < 1e−4 oder max 50 Iterationen
-- [ ] Seeds aus Match-Scores (literal + semantic, normalisiert); Top-K pro Profil
+## 3.1 Ranking (BM25, RRF, MMR)
+**Ziel:** Je Profil die relevantesten und untereinander verschiedenen Sätze der Seite bestimmen, ohne merkliche Verzögerung.
+
+Manifold Ranking ist verworfen: Der Aufbau des k-NN-Graphen wächst quadratisch mit der Zahl der Sätze, und dichte, wiederholte Textteile verdrängen einzelne passende Stellen.
+
+- [ ] `src/lib/ranking.ts` als pure, DOM-freie Funktion
+- [ ] BM25 mit den Sätzen der Seite als Korpus (k1 = 1,2, b = 0,75). Wörtliche Profile: jede Abfragezeile zählt als ein Begriff. Semantische Profile: die Wörter ihrer Phrasen als einfache Begriffe
+- [ ] Semantische Profile zusätzlich: Rangliste nach Kosinus-Score der Treffer (`score`, nicht `strength`)
+- [ ] Rangliste nach Dokumentstruktur: Überschriften und Hauptinhalt vor übrigem Text, Navigation, Seitenleiste und Fußzeile zuletzt
+- [ ] Reciprocal Rank Fusion der Ranglisten: `Σ 1 / (60 + Rang)`. Kandidaten sind nur Sätze mit Treffer; die Struktur ordnet sie, fügt aber keine hinzu
+- [ ] MMR über die besten 50 Kandidaten (λ ≈ 0,7, Relevanz = RRF-Wert geteilt durch den höchsten, Ähnlichkeit = Kosinus der statischen Embeddings); ergibt die Top-K pro Profil
 
 **Akzeptanzkriterien:**
-- [ ] Tests: Konvergenz, synthetisches Korpus (kontextverwandte Chunks schlagen isolierte Keyword-Treffer), < 100 ms für 300 Chunks
+- [ ] Unit-Tests: seltener Begriff schlägt häufigen; zwei verschiedene Abfragezeilen schlagen die Wiederholung einer; von fast gleichen Sätzen steht nur einer oben, solange es andere Kandidaten gibt; Navigation steht hinter Hauptinhalt
+- [ ] Ranking ohne Berechnung der Embeddings < 100 ms für 3000 Sätze
 
 ## 3.2 Sidebar
 - [ ] Chrome `sidePanel` / Firefox `sidebar_action` hinter `compat.ts`
 - [ ] Snippet-Liste pro Profil (Profilfarbe, Chunk-Text), Klick scrollt zu `<mark>` + kurzer Flash
 - [ ] Debounced Re-Rank nach Rescan
-- [ ] Gesamtrelevanz pro Profil aus den Ranking-Scores anzeigen (#5)
+- [ ] Gesamtrelevanz pro Profil anzeigen (#5), als über Seiten vergleichbarer Wert. Annahme: semantisch der Mittelwert der fünf besten Kosinus-Scores, wörtlich der Anteil der Abfragezeilen mit Treffer
 
 **Akzeptanzkriterien:**
 - [ ] E2E: richtige Top-Snippets, Scroll-to-Highlight funktioniert
@@ -391,7 +400,7 @@ Milestone: `phase-4-search`. Setzt Phase 3 voraus (Ranking, Sidebar).
 **Ziel:** Treffer nach ihrer Position im Dokument gewichten.
 - [ ] Markup-Hinweise auswerten (Überschriften, Hauptinhalt, Navigation); Ansatz von https://github.com/dstein64/highlight prüfen, inklusive Lizenz
 - [ ] Abschnitte erkennen („Introduction", „Background", „Method", „Results", …) und gewichten (en, de)
-- [ ] Gewichte in `src/lib/ranking.ts` mit Manifold Ranking kombinieren
+- [ ] Abschnittsgewichte in `src/lib/ranking.ts` in die Struktur-Rangliste aus 3.1 einbeziehen
 
 **Akzeptanzkriterien:**
 - [ ] Unit-Tests auf synthetischen Dokumenten; Seiten ohne erkennbare Struktur ranken wie bisher
