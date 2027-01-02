@@ -261,5 +261,11 @@
   },
   "dismiss": {
     "message": "Dismiss suggestion"
+  },
+  "refineHintBundled": {
+    "message": "Checks this page with a more accurate model."
+  },
+  "modelLoading": {
+    "message": "Loading the model …"
   }
 }

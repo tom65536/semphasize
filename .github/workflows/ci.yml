@@ -65,6 +65,12 @@ jobs:
           path: dist/
           if-no-files-found: error
 
+      - name: Cache the model for refining
+        uses: actions/cache@v4
+        with:
+          path: model-firefox
+          key: precise-model-${{ hashFiles('scripts/precise-model.mjs', 'src/models/multilingual.json') }}
+
       - name: Build and lint Firefox extension
         run: |
           npm run build:firefox

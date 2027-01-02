@@ -36,6 +36,30 @@ async function download(
   return data;
 }
 
+export async function unzipJson(response: Response): Promise<unknown> {
+  const stream = response.body!.pipeThrough(new DecompressionStream("gzip"));
+  return new Response(stream).json();
+}
+
+/** Reads the files of a model that is part of the extension package. */
+export async function loadBundledFiles(
+  config: ModelConfig,
+  base: string,
+  fetchFile: typeof fetch,
+): Promise<ModelData> {
+  const read = async (path: string): Promise<Response> => {
+    const response = await fetchFile(new URL(config.baseUrl + path, base));
+    if (!response.ok) throw new Error(`Missing model file ${path}`);
+    return response;
+  };
+  const [model, tokenizer, tokenizerConfig] = await Promise.all([
+    read(config.model.path).then((response) => response.arrayBuffer()),
+    read(`${config.tokenizer.path}.gz`).then(unzipJson),
+    read(config.tokenizerConfig.path).then((response) => response.json()),
+  ]);
+  return { model: new Uint8Array(model), tokenizer, tokenizerConfig };
+}
+
 /** Returns the model files, downloading and verifying those that are missing. */
 export async function loadModelFiles(
   config: ModelConfig,

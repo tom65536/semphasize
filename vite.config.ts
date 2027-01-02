@@ -1,5 +1,6 @@
 import { crx } from "@crxjs/vite-plugin";
-import { defineConfig } from "vite";
+import { cp } from "node:fs/promises";
+import { defineConfig, type Plugin } from "vite";
 import manifest from "./manifest.json";
 
 const { side_panel: sidePanel, ...common } = manifest;
@@ -26,12 +27,21 @@ const firefoxManifest = {
   },
 };
 
+/** Only Firefox gets the model for refining in its package. */
+const bundleModel: Plugin = {
+  name: "bundle-model",
+  async writeBundle(options) {
+    await cp("model-firefox", options.dir!, { recursive: true });
+  },
+};
+
 export default defineConfig(({ mode }) => {
   const firefox = mode === "firefox";
   const e2e = mode === "e2e";
   return {
     plugins: [
       firefox ? crx({ manifest: firefoxManifest as never, browser: "firefox" }) : crx({ manifest }),
+      firefox && bundleModel,
     ],
     build: {
       target: "es2022",

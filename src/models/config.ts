@@ -1,3 +1,5 @@
+import multilingual from "./multilingual.json";
+
 export interface ModelFile {
   path: string;
   /** Lower-case hex; the download is rejected if it differs. */
@@ -13,10 +15,9 @@ export interface ModelConfig {
   tokenizerConfig: ModelFile;
   maxTokens: number;
   padId: number;
+  /** Part of the extension package: nothing is downloaded. */
+  bundled?: boolean;
 }
-
-const ID = "Xenova/paraphrase-multilingual-MiniLM-L12-v2";
-const REVISION = "2c4055b12046f11709e9df2c122e59ffbdc2f900";
 
 export interface StaticConfig {
   id: string;
@@ -32,24 +33,24 @@ export const STATIC: StaticConfig = {
   dim: 256,
 };
 
+const ID = multilingual.name;
+
 export const MULTILINGUAL: ModelConfig = {
-  id: `${ID}@${REVISION}:q8`,
-  baseUrl: `https://huggingface.co/${ID}/resolve/${REVISION}/`,
-  model: {
-    path: "onnx/model_quantized.onnx",
-    sha256: "66fc00f5f29afcaff34092e1bdd20008ca3918265a82fb9695a551e510cc4ebc",
-    bytes: 118_308_126,
-  },
-  tokenizer: {
-    path: "tokenizer.json",
-    sha256: "b60b6b43406a48bf3638526314f3d232d97058bc93472ff2de930d43686fa441",
-    bytes: 17_082_913,
-  },
-  tokenizerConfig: {
-    path: "tokenizer_config.json",
-    sha256: "3f5961b9ac86288cccdb97f32fb848d6187c78e1603958c53f3ea1f296b7d8a2",
-    bytes: 496,
-  },
+  id: `${ID}@${multilingual.revision}:q8`,
+  baseUrl: `https://huggingface.co/${ID}/resolve/${multilingual.revision}/`,
+  model: multilingual.model,
+  tokenizer: multilingual.tokenizer,
+  tokenizerConfig: multilingual.tokenizerConfig,
   maxTokens: 128,
   padId: 1,
+};
+
+/**
+ * The same model inside the Firefox package, written and verified by
+ * `scripts/precise-model.mjs`. The tokenizer is compressed there.
+ */
+export const BUNDLED_MULTILINGUAL: ModelConfig = {
+  ...MULTILINGUAL,
+  baseUrl: "model/precise/",
+  bundled: true,
 };

@@ -261,5 +261,11 @@
   },
   "dismiss": {
     "message": "Vorschlag verwerfen"
+  },
+  "refineHintBundled": {
+    "message": "Prüft diese Seite mit einem genaueren Modell."
+  },
+  "modelLoading": {
+    "message": "Modell wird geladen …"
   }
 }
